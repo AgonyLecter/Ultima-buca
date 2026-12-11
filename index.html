@@ -11,8 +11,8 @@
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}
-  #hud{image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
-  #rot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000;color:#b3261e;font:bold 22px "Courier New",monospace;text-align:center;letter-spacing:2px}
+  #hud{pointer-events:none}
+  #rot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#000;color:#b3261e;font:bold 22px Georgia,serif;text-align:center;letter-spacing:2px}
   #rot span{font-size:54px;display:block;margin-bottom:14px;animation:r 2s infinite}
   @keyframes r{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
   @media (orientation:portrait){#rot{display:flex}}
@@ -24,6 +24,7 @@
 <div id="rot"><span>&#9647;</span>GIRA IL TELEFONO</div>
 <script src="js/audio.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/models.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
