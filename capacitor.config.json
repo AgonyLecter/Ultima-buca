@@ -1,0 +1,6 @@
+{
+  "appId": "com.agonyapp.foul",
+  "appName": "FOUL",
+  "webDir": "www",
+  "android": { "backgroundColor": "#000000" }
+}
