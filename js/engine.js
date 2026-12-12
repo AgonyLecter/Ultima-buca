@@ -182,7 +182,7 @@ void main(){float d=gl_FragCoord.z;vec4 r=fract(d*vec4(16777216.,65536.,256.,1.)
   const FS = `precision ${HP} float;
 varying vec3 vW,vN,vL;
 uniform float uMat,uTime,uLI,uStripe,uSpec,uNum,uExpo,uKind,uWet,uEmi;
-uniform vec4 uFx;uniform vec3 uFxC;
+uniform vec4 uFx;uniform vec3 uFxC;uniform vec4 uBl[10];
 uniform vec3 uCol,uCam,uLP;
 uniform vec3 uPk[6];
 uniform vec4 uEm,uPh;
@@ -251,7 +251,7 @@ void main(){
     float j=smoothstep(0.,.008,fract(vW.x*.6+off));
     alb=vec3(.045,.028,.016)*(.6+.7*fbm(vec2(vW.x*2.,id*7.+vW.z)))*(.4+.6*e*j);
     spec=.15;gloss=20.;
-  }else if(m==7){alb=uCol*(.85+.3*fbm(vW.xy*60.+vW.z*20.));wrap=.45;spec=.25;gloss=18.;}
+  }else if(m==7){float wr=fbm(vW.xz*260.+vW.y*90.);alb=uCol*(.8+.35*fbm(vW.xy*60.+vW.z*20.))*(.85+.3*wr);float vein=smoothstep(.04,0.,abs(fbm(vW.xz*45.+vec2(vW.y*30.))-.5));alb=mix(alb,vec3(.10,.12,.16)*length(uCol)*1.8,vein*.45);wrap=.5;spec=.35;gloss=24.;}
   else if(m==8){alb=uCol*(.85+.3*fbm(vec2(vW.x*30.+vW.z*30.,vW.y*30.)));spec=.18;gloss=12.;wrap=.2;}
   if((m==1||m==4)&&vW.y>-.05){
     for(int i=0;i<6;i++){vec3 pk=uPk[i];vec2 d=vW.xz-pk.xy;float r=length(d);float pr=abs(pk.z);float rn=r/pr;
@@ -265,6 +265,11 @@ void main(){
         else if(rn<tooth){alb=vec3(.55,.48,.34)*(.75+.25*n2(vec2(an*30.,rn*12.)));spec=.6;gloss=50.;}
         else if(rn<tooth+.08){ao=.5;}
       }}
+  }
+  if((m==1||m==4||m==6)&&vW.y>-.9){
+    for(int i=0;i<10;i++){vec4 b=uBl[i];if(b.w>0.){float d=length(vW.xz-b.xy)/b.z;d+=(fbm(vW.xz*18.+float(i)*7.)-.5)*.7;
+      float k=smoothstep(1.,.75,d)*b.w;float dr=step(.45,fbm(vW.xz*60.+float(i)))*smoothstep(1.6,1.,d)*b.w*.8;k=max(k,dr);
+      if(k>0.){alb=mix(alb,vec3(.075,.002,.002)*(.6+.5*fbm(vW.xz*40.)),k);spec=mix(spec,1.6,k);gloss=mix(gloss,90.,k);}}}
   }
   vec3 L=uLP-vW;float ld=length(L);L/=ld;
   float sh=shadow(vW,N);
@@ -378,7 +383,7 @@ void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));
     s = P.scene; gl.useProgram(s.p); const u = s.u;
     gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniformMatrix4fv(u.uLVP, false, f.lvp); gl.uniform3fv(u.uCam, f.cam); gl.uniform3fv(u.uLP, f.lp);
     gl.uniform1f(u.uLI, f.li); gl.uniform1f(u.uTime, f.time); gl.uniform3fv(u.uPk, f.pockets);
-    gl.uniform4fv(u.uEm, f.ember); gl.uniform4fv(u.uPh, f.phone); gl.uniform1f(u.uExpo, f.expo); gl.uniform1f(u.uWet, f.wet || 0); gl.uniform4fv(u.uFx, f.fx); gl.uniform3fv(u.uFxC, f.fxc);
+    gl.uniform4fv(u.uEm, f.ember); gl.uniform4fv(u.uPh, f.phone); gl.uniform1f(u.uExpo, f.expo); gl.uniform1f(u.uWet, f.wet || 0); gl.uniform4fv(u.uBl, f.blood); gl.uniform4fv(u.uFx, f.fx); gl.uniform3fv(u.uFxC, f.fxc);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, numTex); gl.uniform1i(u.uNT, 1);
     last = null;

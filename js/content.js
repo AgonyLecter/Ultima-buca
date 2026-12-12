@@ -34,7 +34,7 @@ const STR = {
   replaces: { it: 'Sostituisce una bilia del tuo set', en: 'Replaces a ball in your set' },
   equipped: { it: 'In mano', en: 'In hand' },
   dawn: { it: 'ALBA', en: 'DAWN' }, survived: { it: 'Sei sopravvissuto alla notte {n}', en: 'You survived night {n}' },
-  fall: { it: 'Un\'altra buca.', en: 'Another pocket.' }, reached: { it: 'Sei arrivato alla notte {n}', en: 'You reached night {n}' },
+  fall: { it: 'Il debito si paga col sangue.', en: 'Debts are paid in blood.' }, reached: { it: 'Sei arrivato alla notte {n}', en: 'You reached night {n}' },
   win: { it: 'DEBITO ESTINTO', en: 'DEBT SETTLED' }, winSub: { it: 'Il Padrone si alza. Per la prima volta, vedi il suo volto.', en: 'The Owner stands. For the first time, you see his face.' },
   winSub2: { it: 'È il tuo.', en: 'It\'s yours.' },
   glassBroke: { it: 'La bilia di vetro si è rotta', en: 'The glass ball shattered' },
@@ -47,7 +47,7 @@ const STR = {
 // ---------- dialoghi del Padrone (per notte: lore che si rivela piano) ----------
 const LINES = {
   night: [
-    [{ it: 'Tuo padre si sedeva lì. Stesso posto.', en: 'Your father sat there. Same spot.' }, { it: 'Mi doveva dei soldi. Adesso me li devi tu.', en: 'He owed me money. Now you owe me.' }, { it: 'Paghi a turni. Fino all\'alba.', en: 'You pay in rounds. Until dawn.' }, { it: 'Il pavimento è vecchio. Non farlo arrabbiare.', en: 'The floor is old. Don\'t make it angry.' }],
+    [{ it: 'Tuo padre si sedeva lì. Stesso posto.', en: 'Your father sat there. Same spot.' }, { it: 'Mi doveva dei soldi. Adesso me li devi tu.', en: 'He owed me money. Now you owe me.' }, { it: 'Paghi a turni. Fino all\'alba.', en: 'You pay in rounds. Until dawn.' }, { it: 'Vedi la pistola? Non è lì per bellezza.', en: 'See the gun? It\'s not there for decoration.' }],
     [{ it: 'Sei tornato. Lui ci mise tre notti, a capirlo.', en: 'You came back. Took him three nights to understand.' }, { it: 'Che da qui non si esce dalla porta.', en: 'That nobody leaves through the door.' }],
     [{ it: 'Senti il legno? Sotto il panno c\'è chi non ha pagato.', en: 'Hear the wood? Under the felt are those who didn\'t pay.' }, { it: 'Le buche non dimenticano un nome.', en: 'The pockets never forget a name.' }],
     [{ it: 'Tuo padre vinse, una volta. Sai cosa vinse?', en: 'Your father won, once. Know what he won?' }, { it: 'La mia sedia.', en: 'My chair.' }],
@@ -59,6 +59,7 @@ const LINES = {
   last: [{ it: 'Ultimo tiro. Il telefono è per te.', en: 'Last shot. The phone is for you.' }, { it: 'Rispondi dopo. Se c\'è un dopo.', en: 'Answer later. If there is a later.' }],
   turnWin: [{ it: 'Pagato. Per ora.', en: 'Paid. For now.' }, { it: 'Il cassetto è aperto.', en: 'The drawer is open.' }],
   dawn: [{ it: 'L\'alba. Torna stanotte.', en: 'Dawn. Come back tonight.' }, { it: 'Il debito, intanto, cresce.', en: 'Meanwhile, the debt grows.' }],
+  death: [{ it: 'Hai finito i tiri.', en: 'You\'re out of shots.' }, { it: 'Come tuo padre.', en: 'Just like your father.' }],
   rerack: [{ it: 'Il tavolo è vuoto. Le rimetto.', en: 'The table is empty. I\'ll rack them again.' }]
 };
 

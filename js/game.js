@@ -46,6 +46,10 @@ add(MS.wallB, 5, [1, 1, 1], 0, 1.7, 3.3, { noCast: true });
 add(MS.cloth, 1, [1, 1, 1], 0, -0.01, 0);
 add(MS.railL, 4, WOOD, 0, 0.02, -(H / 2 + RW / 2), { spec: .5 }); add(MS.railL, 4, WOOD, 0, 0.02, H / 2 + RW / 2, { spec: .5 });
 add(MS.railS, 4, WOOD, -(W / 2 + RW / 2), 0.02, 0, { spec: .5 }); add(MS.railS, 4, WOOD, W / 2 + RW / 2, 0.02, 0, { spec: .5 });
+for (const [x0, x1] of [[-W / 2 + 0.09, -0.08], [0.08, W / 2 - 0.09]]) for (const sz of [-1, 1]) add(MS.b(x1 - x0, 0.036, 0.03), 1, [1, 1, 1], (x0 + x1) / 2, 0.018, sz * (H / 2 + 0.006));
+for (const sx of [-1, 1]) add(MS.b(0.03, 0.036, H - 0.18), 1, [1, 1, 1], sx * (W / 2 + 0.006), 0.018, 0);
+for (const k of [-3, -2, -1, 1, 2, 3]) for (const sz of [-1, 1]) add(MS.b(0.014, 0.003, 0.008), 0, [.55, .5, .4], k * W / 8, 0.0515, sz * (H / 2 + RW / 2), { spec: 3 });
+for (const k of [-1, 0, 1]) for (const sx of [-1, 1]) add(MS.b(0.008, 0.003, 0.014), 0, [.55, .5, .4], sx * (W / 2 + RW / 2), 0.0515, k * H / 4, { spec: 3 });
 add(MS.apron, 4, [.12, .038, .016], 0, -0.11, 0, { spec: .3 });
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(MS.leg, 4, [.12, .038, .016], sx * (W / 2 + 0.02), -0.2, sz * (H / 2 + 0.02), { spec: .3 });
 const shadeObj = add(MS.shade, 0, [.02, .07, .03], LP[0], 1.64, LP[2], { spec: 1.5, noCast: true });
@@ -57,7 +61,51 @@ const PZ = -1.5;
 add(MS.b(0.64, 1.25, 0.06), 4, [.04, .012, .006], 0, 0.0, PZ - 0.27, { spec: .2 });
 add(MS.b(0.6, 0.07, 0.5), 4, [.04, .012, .006], 0, -0.36, PZ - 0.05, { spec: .2 });
 const PAD = Models.padrone(PZ);
-for (const p of PAD.parts) add(U(p.geo), p.mat, p.col, 0, 0, 0, { spec: p.spec });
+const armObjs = [];
+for (const p of PAD.parts) { const o = add(U(p.geo), p.mat, p.col, 0, 0, 0, { spec: p.spec }); if (p.group === 'rarm') armObjs.push(o); }
+const GUN = Models.revolver();
+const gunM = add(U(GUN.metal), 0, [.07, .07, .08], 0, 0, 0, { spec: 4 }), gunW = add(U(GUN.wood), 4, [.1, .035, .015], 0, 0, 0, { spec: .6 });
+const GUN_REST = [0.42, 0.058, -0.6], GUN_HAND = [0.305, 0.115, -0.64];
+let armA = 0, armT = 0, muzzle = [0, 0, 0];
+function updArm(dt) {
+  armA += (armT - armA) * Math.min(1, dt * (armT > armA ? 3.5 : 1.5));
+  const a = armA, Rr = M3.mul(M3.axis(0, 1, 0, -0.3 * a), M3.axis(1, 0, 0, -0.6 * a)), pv = PAD.shoulder;
+  const tr3 = p => [Rr[0] * p[0] + Rr[3] * p[1] + Rr[6] * p[2], Rr[1] * p[0] + Rr[4] * p[1] + Rr[7] * p[2], Rr[2] * p[0] + Rr[5] * p[1] + Rr[8] * p[2]];
+  const rp = tr3(pv), M = M4.model(pv[0] - rp[0], pv[1] - rp[1], pv[2] - rp[2], Rr);
+  for (const o of armObjs) o.M = M;
+  gunM.emi = 0.8 * a; gunW.emi = 0.5 * a;
+  if (a > 0.06) {
+    const q = tr3([GUN_HAND[0] - pv[0], GUN_HAND[1] - pv[1], GUN_HAND[2] - pv[2]]), gp = [pv[0] + q[0], pv[1] + q[1], pv[2] + q[2]];
+    gunM.M = gunW.M = M4.model(gp[0], gp[1], gp[2], Rr);
+    const mz = tr3(GUN.muzzle); muzzle = [gp[0] + mz[0], gp[1] + mz[1], gp[2] + mz[2]];
+  } else {
+    const r = M3.mul(M3.axis(0, 1, 0, 2.6), M3.axis(0, 0, 1, Math.PI / 2));
+    gunM.M = gunW.M = M4.model(GUN_REST[0], GUN_REST[1] + 0.015, GUN_REST[2], r);
+  }
+}
+// sangue sul tavolo: 0-5 bordi delle buche, 6-9 schizzi grandi
+const blood = new Float32Array(40);
+function stain(i, x, z, r, a) { blood.set([x, z, r, Math.min(1, a)], i * 4); }
+let bigStain = 6;
+function bigBlood(x, z, r) { stain(bigStain, x, z, r, 1); bigStain = bigStain >= 9 ? 6 : bigStain + 1; }
+// sangue sullo schermo
+let screenBlood = null, sbT = 0;
+function makeScreenBlood() {
+  const c = document.createElement('canvas'); c.width = hud.width; c.height = hud.height; const x = c.getContext('2d'), w = c.width, h = c.height;
+  const drips = [];
+  const splat = (cx0, cy0, r) => {
+    const gr = x.createRadialGradient(cx0 - r * 0.3, cy0 - r * 0.3, r * 0.1, cx0, cy0, r * 1.1); gr.addColorStop(0, 'rgba(120,6,4,.95)'); gr.addColorStop(1, 'rgba(55,0,0,.95)');
+    x.fillStyle = gr; x.beginPath();
+    for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283, rr = r * (0.75 + Math.random() * 0.4); k ? x.lineTo(cx0 + Math.cos(a) * rr, cy0 + Math.sin(a) * rr) : x.moveTo(cx0 + rr, cy0); }
+    x.fill();
+    for (let k = 0; k < 14; k++) { const a = Math.random() * 6.283; let d = r, s = r * (0.12 + Math.random() * 0.12); while (s > 1) { x.beginPath(); x.arc(cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d, s, 0, 7); x.fill(); d += s * (1.4 + Math.random()); s *= 0.72; } }
+    for (let k = 0; k < 3; k++) drips.push({ x: cx0 + (Math.random() - .5) * r, y: cy0 + r * 0.6, w: 3 + Math.random() * r * 0.14, v: 20 + Math.random() * 50, l: 0 });
+    x.fillStyle = 'rgba(255,120,110,.18)'; x.beginPath(); x.ellipse(cx0 - r * 0.35, cy0 - r * 0.35, r * 0.25, r * 0.12, -0.6, 0, 7); x.fill();
+  };
+  for (let i = 0; i < 7; i++) splat(Math.random() * w, Math.random() * h * 0.8, (30 + Math.random() * 90) * h / 800);
+  for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(${70 + Math.random() * 40},0,0,.9)`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, Math.random() * 5 * h / 800 + 1, 0, 7); x.fill(); }
+  screenBlood = { c, drips }; sbT = 0;
+}
 const eyeObjs = PAD.eyes.map(e => add(MS.sph, 3, [0, 0, 0], e[0], e[1], e[2], { s: 0.0032, noCast: true }));
 const emberObj = add(MS.sph, 3, [2, .5, .1], ...PAD.ember, { s: 0.0055, noCast: true });
 add(MS.b(0.13, 0.22, 0.06), 0, [.20, .01, .01], -1.3, 0.35, -2.53, { spec: 1.5 });
@@ -143,7 +191,7 @@ function fireTotem(i) {
 const stickTip = add(MS.tip, 0, [.03, .07, .25], 0, 0, 0, { hide: true });
 const cones = [{ mesh: MS.beam, h: 1.44, M: M4.model(LP[0], 1.44, LP[2], null, 1) }];
 const handG = Geo.merge(Models.totem('hand').map(p => Geo.xf(p.geo, S3(2.4))));
-const cheatHand = add(U(handG), 7, [.30, .27, .22], 0, 0, 0, { spec: .3, hide: true });
+const cheatHand = add(U(handG), 7, [.21, .17, .135], 0, 0, 0, { spec: .3, hide: true });
 const LVP = M4.mul(M4.persp(125 * Math.PI / 180, 1, 0.3, 3.2), M4.look(LP, [LP[0], LP[1] - 1, LP[2]], [0, 0, -1]));
 
 // ---------- partita (run) ----------
@@ -246,7 +294,7 @@ function hit(a, c, v) {
   if (a.n === 0 || c.n === 0) shot.touched.add(a.n === 0 ? c.n : a.n);
 }
 function pot(b, p) {
-  const pi = POCKETS.indexOf(p); if (pi >= 0) pocketAnim[pi] = 1;
+  const pi = POCKETS.indexOf(p); if (pi >= 0) { pocketAnim[pi] = 1; stain(pi, p[0] * 0.985, p[1] * 0.97, p[2] * 1.9, blood[pi * 4 + 3] + 0.25); SFX.crunch(); }
   burst(p[0], 0.01, p[1], 14, { tint: [.25, .01, .01], speed: 0.5, up: 2.5, life: 0.9, size: 0.008, grav: 2.5, shape: 0, drag: 1.5 });
   burst(p[0], 0.02, p[1], 6, { tint: [.02, .01, .01], speed: 0.15, up: 2, life: 1.2, size: 0.02, grow: 0.05, drag: 2 });
   if (b.sp && b.sp.id === 'vetro') { burst(b.x, R, b.z, 26, { tint: [.5, .85, 1], add: true, shape: 2, speed: 1.2, up: 2, life: 0.8, size: 0.007, grav: 3, drag: 1 }); flashLight(b.x, 0.15, b.z, 1.2, [.4, .8, 1]); SFX.click(4); SFX.click(3); }
@@ -292,7 +340,7 @@ function btn(x, y, w, h, fn) { btns.push({ x, y, w, h, fn }); }
 
 // ---------- input ----------
 const ctl = { aimId: null, fineId: null, fineY: 0, powId: null, powY0: 0 };
-function zones() { const w = innerWidth, h = innerHeight, sw = Math.min(110, w * 0.12); return { w, h, sw, top: h * 0.3, bot: h * 0.88 }; }
+function zones() { const w = innerWidth, h = innerHeight, sw = Math.min(110, w * 0.12); return { w, h, sw, top: h * 0.35, bot: h * 0.9 }; }
 function toTable(px, py) {
   const nx = px / innerWidth * 2 - 1, ny = 1 - py / innerHeight * 2;
   const a = xf(IVP, [nx, ny, -1, 1]), b = xf(IVP, [nx, ny, 1, 1]);
@@ -320,7 +368,8 @@ addEventListener('pointerdown', e => {
   if (st === 'tally') { if (S.tally) S.tally.t = Math.max(S.tally.t, S.tally.end - 0.3); return; }
   if (st === 'reward' && S.t > 0.6) { afterReward(); return; }
   if (st === 'dawn' && S.t > 1.2) { afterDawn(); return; }
-  if ((st === 'win' && S.t > 4) || (st === 'fall' && S.t > 3.5)) { toTitle(); return; }
+  if ((st === 'win' && S.t > 4) || (st === 'death' && S.t > 5)) { toTitle(); return; }
+  if (S.inspect != null) { S.inspect = null; return; }
   if (st !== 'aim' || !IVP) return;
   const z = zones();
   if (e.clientX > z.w - z.sw * 1.15 && e.clientY > z.top - 30 && ctl.powId === null) { ctl.powId = e.pointerId; ctl.powY0 = Math.max(z.top, Math.min(e.clientY, z.top + 30)); S.power = 0; return; }
@@ -413,7 +462,7 @@ function endShot() {
   const r = computeShot(s);
   if (r.foul) {
     respawnCue(); eyeT = 1.6;
-    if (r.penalty) { turn.shots = Math.max(0, turn.shots - r.penalty); flash = [0.5, 0, 0, 0.4]; shake(0.025); SFX.foul(); say(rnd(LINES.foul)); kickLamp(0.12); flashLight(cue().x, 0.2, cue().z, 1.5, [1, .05, .02]); }
+    if (r.penalty) { turn.shots = Math.max(0, turn.shots - r.penalty); flash = [0.5, 0, 0, 0.4]; shake(0.025); SFX.foul(); setTimeout(() => SFX.spin(), 600); say(rnd(LINES.foul)); kickLamp(0.12); flashLight(cue().x, 0.2, cue().z, 1.5, [1, .05, .02]); }
   } else if (!r.n && !r.flat) say(rnd(LINES.none)); else if (r.total >= 100) say(rnd(LINES.good));
   r.t = 0; r.added = false; r.end = 1.6 + Math.min(6, r.lines.length) * 0.22;
   S.tally = r; S.state = 'tally';
@@ -433,7 +482,7 @@ function afterTally() {
     S.state = 'reward'; S.t = 0; SFX.paid(); SFX.ring(false); S.ringing = false; say(rnd(LINES.turnWin));
     return;
   }
-  if (turn.shots <= 0) { startFall(); return; }
+  if (turn.shots <= 0) { startDeath(); return; }
   if (balls.slice(1).every(b => !b.on)) { say(LINES.rerack[0]); const c = cue(), x0 = c.x, z0 = c.z; rack(); balls[0].x = x0; balls[0].z = z0; if (balls.slice(1).some(b => Math.hypot(b.x - x0, b.z - z0) < 2.2 * R)) respawnCue(); }
   if (turn.shots === 1 && !S.ringing) { S.ringing = true; SFX.ring(true); say(rnd(LINES.last)); }
   S.state = 'aim';
@@ -471,11 +520,12 @@ function afterDawn() {
   if (run.night >= RUN.nights) { S.state = 'win'; S.t = 0; S.lines = []; S.line = null; SFX.paid(); return; }
   run.night++; run.turn = 0; openShop(true);
 }
-function startFall() {
-  S.state = 'fall'; S.t = 0; SFX.ring(false); S.ringing = false; SFX.sting(); SFX.creak(); shake(0.05); blackout = 0.6;
+function startDeath() {
+  S.state = 'death'; S.t = 0; S.bang = false; SFX.ring(false); S.ringing = false; armT = 1; camGoal = 'aim';
+  S.lines = []; S.line = null; LINES.death.forEach(say); SFX.heart(150); SFX.breath(true); eyeT = 3;
   if (run.night > S.best) { S.best = run.night; try { localStorage.setItem('foul_best', S.best); } catch (e) { } }
 }
-function toTitle() { S.state = 'title'; camGoal = 'title'; blackout = 0; run = null; turn = null; S.lines = []; S.line = null; buildTotems(); rack(); updatePockets(); }
+function toTitle() { screenBlood = null; blood.fill(0); armT = 0; S.cocked = false; S.bang = false; SFX.heart(0); SFX.breath(false); S.state = 'title'; camGoal = 'title'; blackout = 0; run = null; turn = null; S.lines = []; S.line = null; buildTotems(); rack(); updatePockets(); }
 
 // ---------- negozio ----------
 function rollOffers() {
@@ -512,24 +562,28 @@ function leaveShop() { if (S.shop.nightNext) startNight(); else setupTurn(); }
 // ---------- update ----------
 let last = performance.now(), T = 0;
 const fmtClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-let hitStop = 0;
+let hitStop = 0, musicTick = 0;
 function update(dt) {
   if (hitStop > 0) { hitStop -= dt; dt *= 0.25; }
   T += dt; S.t += dt; S.msgT -= dt;
-  const goal = CAMS[camGoal]; const k = 1 - Math.exp(-dt * (S.state === 'fall' ? 1 : 2.2));
+  const goal = CAMS[camGoal]; const k = 1 - Math.exp(-dt * 2.2);
   if (S.state === 'title') { const a = T * 0.07; goal.e = [Math.sin(a) * 1.9, 0.95 + Math.sin(T * 0.13) * 0.1, Math.cos(a) * 1.9 + 0.1]; }
   for (let i = 0; i < 3; i++) { cam.e[i] += (goal.e[i] - cam.e[i]) * k; cam.t[i] += (goal.t[i] - cam.t[i]) * k; }
   cam.fov += (goal.fov - cam.fov) * k;
   shakeA *= Math.exp(-dt * 6);
   const br = [Math.sin(T * 0.6) * 0.008, Math.sin(T * 0.8 + 1) * 0.005, Math.sin(T * 0.45 + 2) * 0.006];
   camE = [cam.e[0] + br[0] + (Math.random() - 0.5) * shakeA * 2, cam.e[1] + br[1] + (Math.random() - 0.5) * shakeA * 2, cam.e[2] + br[2]];
-  let tgt = cam.t;
-  if (S.state === 'fall') { const f = Math.min(1, S.t / 2.2); camE[1] -= f * f * 3.2; tgt = [cam.t[0], cam.t[1] - f * 2.6, cam.t[2]]; }
-  VIEW = M4.look(camE, tgt, [0, 1, 0]);
+  let tgt = cam.t, up = [0, 1, 0];
+  if (S.state === 'death' && S.t > 1.9) {
+    const f = Math.min(1, (S.t - 1.9) / 0.55), e = 1 - Math.pow(1 - f, 3), bounce = f >= 1 ? Math.max(0, Math.sin((S.t - 2.45) * 14) * Math.exp(-(S.t - 2.45) * 6)) * 0.03 : 0;
+    const E = [0.42, 0.11 + bounce, 0.98], Tg = [-0.5, 0.04, 0.15], roll = 1.15 * e;
+    camE = camE.map((v, i) => v + (E[i] - v) * e); tgt = tgt.map((v, i) => v + (Tg[i] - v) * e); up = [Math.sin(roll), Math.cos(roll), 0];
+  }
+  VIEW = M4.look(camE, tgt, up);
   VP = M4.mul(M4.persp(cam.fov * Math.PI / 180, innerWidth / innerHeight, 0.03, 30), VIEW); IVP = M4.inv(VP);
 
   const inTurn = turn && ['aim', 'roll', 'tally', 'banner', 'cheat'].includes(S.state);
-  const goalTen = S.state === 'fall' ? 1 : inTurn ? Math.min(1, (turn.shots <= 2 ? 0.4 : 0) + (turn.shots <= 1 ? 0.35 : 0) + (run.boss ? 0.2 : 0)) : 0.05;
+  const goalTen = S.state === 'death' ? 1 : inTurn ? Math.min(1, (turn.shots <= 2 ? 0.4 : 0) + (turn.shots <= 1 ? 0.35 : 0) + (run.boss ? 0.2 : 0)) : 0.05;
   ten += (goalTen - ten) * Math.min(1, dt * 1.5);
 
   flick -= dt; blackout -= dt;
@@ -539,7 +593,7 @@ function update(dt) {
   if (S.state === 'dawn') l *= 0.6;
   if (flick > 0) l *= 0.35 + Math.random() * 0.3;
   if (blackout > 0) l *= 0.06;
-  if (S.state === 'fall') l *= Math.max(0, 1 - S.t * 0.6);
+  if (S.state === 'death') { if (S.t > 1 && S.t < 1.8 && Math.random() < 0.15) l *= 0.2; if (S.t > 2.6) l *= Math.max(0.15, 1 - (S.t - 2.6) * 0.25); }
   li += (l - li) * Math.min(1, dt * 30);
 
   emberT += dt; const inh = (emberT % 7) < 1.1 ? Math.sin((emberT % 7) / 1.1 * Math.PI) : 0;
@@ -585,7 +639,34 @@ function update(dt) {
     if (t.t > t.end - 0.4 && !t.added) { t.added = true; turn.score += t.total; run.teeth += t.teeth; if (t.total) { SFX.mult(); shake(0.006 + Math.min(0.025, t.total / 6000)); hudScoreFly(t.total); if (t.total >= turn.target * 0.4) { hitStop = 0.25; kickLamp(0.08); } } if (t.teeth) hudTeethFly(t.teeth); }
     if (t.t > t.end + 0.9 && turn.shown >= turn.score - 0.5) afterTally();
   }
-  if (S.state === 'fall' && S.t > 7) toTitle();
+  if (S.state === 'death') {
+    if (S.t > 0.9 && !S.cocked) { S.cocked = true; SFX.cock(); }
+    if (S.t > 1.75 && !S.bang) {
+      S.bang = true; SFX.gunshot(); flash = [1, .92, .8, 0.75]; shake(0.09); kickLamp(0.3); flashLight(...muzzle, 8, [1, .75, .45]); S.muzzleT = 0.12;
+      makeScreenBlood(); bigBlood(0.15, 0.45, 0.32); bigBlood(-0.35, 0.3, 0.22); bigBlood(0.45, 0.52, 0.18); bigBlood(-0.05, 0.62, 0.2);
+      for (let i = 0; i < 70; i++) spawn({ x: (Math.random() - .5) * 0.3, y: 0.5 + Math.random() * 0.2, z: 0.85, vx: (Math.random() - .5) * 1.5, vy: Math.random() * 0.8, vz: -0.5 - Math.random() * 1.8, life: 1.6, size: 0.006 + Math.random() * 0.01, shape: 0, grav: 4, drag: 0.5, tint: [.3, .005, .005] });
+      setTimeout(() => SFX.splat(), 450); setTimeout(() => { SFX.heart(70); }, 1500); setTimeout(() => { SFX.heart(0); SFX.breath(false); }, 4200);
+    }
+    S.muzzleT = (S.muzzleT || 0) - dt;
+    if (S.t > 9) toTitle();
+  }
+  if (screenBlood) { sbT += dt; for (const d of screenBlood.drips) { d.l += d.v * dt * (hud.height / 800); d.v *= Math.exp(-dt * 0.4); } }
+  // ansia: battito, respiro, pistola puntata all'ultimo tiro
+  musicTick -= dt;
+  if (musicTick <= 0) {
+    musicTick = 0.5;
+    SFX.music(S.state === 'title' ? 0.6 : 1, ten);
+    if (S.state !== 'death') {
+      const live = turn && ['aim', 'roll', 'tally', 'cheat', 'banner'].includes(S.state);
+      SFX.heart(live ? (turn.shots <= 0 ? 125 : turn.shots === 1 ? 110 : turn.shots === 2 ? 82 : 0) + (run.boss && live && turn.shots <= 2 ? 10 : 0) : 0);
+    }
+  }
+  if (S.state !== 'death') {
+    const aimAtYou = turn && S.ringing && ['aim', 'roll', 'tally', 'cheat'].includes(S.state);
+    if (aimAtYou && armT < 0.5) { armT = 0.62; SFX.cock(); SFX.breath(true); blackout = 0.12; }
+    if (!aimAtYou && armT > 0) { armT = 0; SFX.breath(false); }
+  }
+  updArm(dt);
   if (turn && turn.shown < turn.score) { const step = Math.max(1, Math.ceil((turn.score - turn.shown) * dt * 4)); const before = Math.floor(turn.shown / 10); turn.shown = Math.min(turn.score, turn.shown + step); if (Math.floor(turn.shown / 10) !== before) SFX.tick(Math.floor(turn.shown / 10) % 24); }
 
   if (S.state === 'aim') {
@@ -618,8 +699,10 @@ function render() {
   ];
   if (run) run.gessi.forEach((g, i) => { if (g.anim > 0.02) glows.push({ a: g.anim * 1.2, tint: hexLin(g.def.col).map(v => Math.min(1, v + 0.3)), M: bill(SLOTS[i], 0.09, H / 2 + 0.062, 0.16 * g.anim) }); });
   if (run) run.gessi.forEach((g, i) => { if (g.def.totem === 'candle' && g.objs) { const k = turn ? Math.max(0.15, turn.shots / turn.maxShots) : 1; glows.push({ a: k * (0.8 + 0.2 * Math.sin(T * 20)) + g.anim, tint: [1, .55, .15], M: bill(SLOTS[i], 0.05 + 0.068 * (1.9 + 0.5 * Math.sin(g.anim * Math.PI)), H / 2 + 0.062, 0.08) }); } });
+  if (S.muzzleT > 0) glows.push({ a: 3, tint: [1, .8, .5], M: bill(...muzzle, 0.5) });
   if (phoneI > 0.02) glows.push({ a: phoneI, tint: [1, .05, .02], M: bill(-1.3, 0.52, -2.5, 0.25) });
   Engine.render({
+    blood,
     vp: VP, lvp: LVPc || LVP, cam: camE, lp: LPc, li, time: T, pockets: pocketU, fx: new Float32Array([...fx.p, fx.i]), fxc: new Float32Array(fx.c), wet: turn && run && run.boss && run.boss.friction && ['aim', 'roll', 'tally', 'banner', 'cheat'].includes(S.state) ? 1 : 0,
     parts: parts.map(p => ({ a: p.a * Math.min(1, (p.life - p.t) * 3) * Math.min(1, p.t * 20 + 0.2), tint: p.tint, add: p.add, shape: p.shape, M: bill(p.x, p.y, p.z, p.size) })),
     ember: new Float32Array([...PAD.ember, emberI * 0.5]), phone: new Float32Array([-1.3, 0.52, -2.45, phoneI * 1.4]),
@@ -656,7 +739,7 @@ function drawHud() {
   const st = S.state;
   if (st === 'title') { drawTitle(w, h, u); return; }
   if (st === 'aim') drawAim(u);
-  if (['aim', 'roll', 'tally', 'banner', 'cheat'].includes(st)) drawTopBar(w, h, u);
+  if (['aim', 'roll', 'tally', 'banner', 'cheat'].includes(st) || (st === 'death' && !S.bang)) drawTopBar(w, h, u);
   for (const p of popups) {
     const [sx, sy, wv] = project(p.x, p.y + p.t * 0.12, p.z); if (wv <= 0) continue;
     cx.globalAlpha = Math.min(1, (1.6 - p.t) * 2); txt(p.txt, sx, sy, 14 * u * (1 + Math.max(0, 0.6 - p.t * 2)), p.col, 'center'); cx.globalAlpha = 1;
@@ -677,10 +760,13 @@ function drawHud() {
     txt(S.line.slice(0, n), w / 2 - tw / 2, y, 15 * u, '#e0573f', 'left', 'rgba(0,0,0,.9)', 'italic');
   }
   if (S.msgT > 0 && S.msg) { cx.globalAlpha = Math.min(1, S.msgT * 2); cx.font = `bold ${13 * u}px ${SERIF}`; const tw = cx.measureText(S.msg).width; rrect(w / 2 - tw / 2 - 14 * u, h * 0.52 - 14 * u, tw + 28 * u, 28 * u, 14 * u); cx.fillStyle = 'rgba(80,10,5,.85)'; cx.fill(); txt(S.msg, w / 2, h * 0.52, 13 * u, '#ffd9c0', 'center', null); cx.globalAlpha = 1; }
-  if (st === 'fall') {
-    cx.fillStyle = `rgba(0,0,0,${Math.min(1, S.t / 2.2)})`; cx.fillRect(0, 0, w, h);
-    if (S.t > 2.4) { cx.globalAlpha = Math.min(1, (S.t - 2.4) * 1.5); txt(tr(STR.fall), w / 2, h / 2, 32 * u, '#c4321f', 'center', null, 'italic'); txt(fmt(STR.reached, { n: run.night }), w / 2, h / 2 + 34 * u, 12 * u, '#7a5a46', 'center', null, 'normal'); cx.globalAlpha = 1; }
+  if (st === 'death' && S.bang) {
+    cx.fillStyle = `rgba(60,0,0,${Math.min(0.45, (S.t - 1.75) * 0.3)})`; cx.fillRect(0, 0, w, h);
+    if (screenBlood) { cx.globalAlpha = 0.95; cx.drawImage(screenBlood.c, 0, 0); cx.fillStyle = 'rgba(80,0,0,.9)'; for (const d of screenBlood.drips) { cx.fillRect(d.x - d.w / 2, d.y, d.w, d.l); cx.beginPath(); cx.arc(d.x, d.y + d.l, d.w * 0.7, 0, 7); cx.fill(); } cx.globalAlpha = 1; }
+    const v = Math.min(1, (S.t - 2.5) * 0.25); const gr = cx.createRadialGradient(w / 2, h / 2, h * 0.2 * (1 - v), w / 2, h / 2, h * 0.9); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${0.5 + v * 0.5})`); cx.fillStyle = gr; cx.fillRect(0, 0, w, h);
+    if (S.t > 4) { cx.globalAlpha = Math.min(1, (S.t - 4) * 1.2); txt(tr(STR.fall), w / 2, h / 2, 30 * u, '#d4321f', 'center', 'rgba(0,0,0,.9)', 'italic'); txt(fmt(STR.reached, { n: run.night }), w / 2, h / 2 + 34 * u, 12 * u, '#b08a7a', 'center', 'rgba(0,0,0,.9)', 'normal'); cx.globalAlpha = 1; }
   }
+  if (S.inspect != null) drawInspect(w, h, u);
 }
 function drawTopBar(w, h, u) {
   const pw = 160 * u, px = 14 * u, py = 12 * u;
@@ -704,6 +790,7 @@ function drawTopBar(w, h, u) {
     rrect(-gw / 2, -10 * u, gw, 20 * u, 10 * u); cx.fillStyle = i === run.disabled ? 'rgba(40,40,40,.8)' : 'rgba(10,6,4,.7)'; cx.fill();
     cx.strokeStyle = g.def.col; cx.lineWidth = 1.6 * u; cx.stroke();
     txt(tr(g.def.name), 0, 0, 9 * u, i === run.disabled ? '#666' : '#efe4cc', 'center', null);
+    if (S.state === 'aim') btn(gx, gy, gw, 20 * u, () => { S.inspect = { type: 'gesso', def: g.def, g }; g.anim = 0.7; SFX.tick(8); });
     if (i === run.disabled) { cx.strokeStyle = '#ff3a2a'; cx.beginPath(); cx.moveTo(-gw / 2 + 6 * u, 0); cx.lineTo(gw / 2 - 6 * u, 0); cx.stroke(); }
     cx.restore();
   });
@@ -715,6 +802,16 @@ function drawTopBar(w, h, u) {
     cx.fillStyle = i < turn.shots ? (turn.shots <= 1 && T % 0.6 < 0.3 ? '#ff4030' : '#efe4cc') : 'rgba(255,255,255,.08)'; cx.fill();
   }
   txt('🦷 ' + run.teeth, tx + 12 * u, py + 48 * u, 12 * u, '#e9c46a', 'left', null);
+  if (S.state === 'aim') { const sw2 = tw, sy2 = py + 66 * u; rrect(tx, sy2, sw2, 22 * u, 11 * u); cx.fillStyle = 'rgba(10,6,4,.7)'; cx.fill(); cx.strokeStyle = 'rgba(200,150,90,.4)'; cx.lineWidth = 1.4 * u; cx.stroke(); txt(tr(run.stecca.name), tx + sw2 / 2, sy2 + 11 * u, 9 * u, '#cdb898', 'center', null); btn(tx, sy2, sw2, 22 * u, () => { S.inspect = { type: 'stecca', def: run.stecca }; SFX.tick(8); }); }
+}
+function drawInspect(w, h, u) {
+  cx.fillStyle = 'rgba(0,0,0,.72)'; cx.fillRect(0, 0, w, h);
+  const o = { type: S.inspect.type, def: S.inspect.def }, cw = 230 * u, ch = 290 * u, x = w / 2 - cw / 2, y = h / 2 - ch / 2 - 10 * u;
+  cx.save(); const s = Math.min(1, 0.85 + (T % 100) * 0); cx.translate(w / 2, h / 2); cx.scale(s, s); cx.translate(-w / 2, -h / 2);
+  drawCard(o, x, y, cw, ch, u * 1.4, null); cx.restore();
+  const g = S.inspect.g; if (g && g.def.grow) txt(fmt({ it: 'Attuale: +{n} molt.', en: 'Current: +{n} mult' }, { n: g.n || 0 }), w / 2, y + ch - 30 * u, 13 * u, '#ffd35a', 'center', null);
+  txt(tr({ it: 'Tocca per chiudere', en: 'Tap to close' }), w / 2, y + ch + 22 * u, 11 * u, '#9a7a58', 'center', null, 'normal');
+  btn(0, 0, w, h, () => { S.inspect = null; });
 }
 function drawControls(w, h, u, sc) {
   const z = zones(), sw = z.sw * sc, top = z.top * sc, bot = z.bot * sc, cxp = w - sw * 0.5, trackH = bot - top;
@@ -944,4 +1041,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__foul = { cam(n) { camGoal = n; }, parts, kickLamp, cheat, fireTotem, buildTotems, equipStick, S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };
+window.__foul = { startDeath, cam(n) { camGoal = n; }, parts, kickLamp, cheat, fireTotem, buildTotems, equipStick, S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };
