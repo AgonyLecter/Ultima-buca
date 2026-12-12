@@ -1,0 +1,2 @@
+Metti qui i suoni veri (mp3, ogg o wav). Se un file manca, il gioco usa il suono sintetizzato.
+Nomi: gunshot cock spin heartbeat breath ball ball2 pocket cushion cue phone ambient music tension flicker splat creak crunch foul sting coin paid tinnitus

@@ -18,7 +18,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Prepara i file del gioco
-        run: mkdir -p www && cp -r index.html icon.png js www/
+        run: mkdir -p www && cp -r index.html icon.png js sounds www/
       - name: Capacitor
         run: |
           npm init -y > /dev/null

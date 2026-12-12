@@ -61,26 +61,46 @@ const PZ = -1.5;
 add(MS.b(0.64, 1.25, 0.06), 4, [.04, .012, .006], 0, 0.0, PZ - 0.27, { spec: .2 });
 add(MS.b(0.6, 0.07, 0.5), 4, [.04, .012, .006], 0, -0.36, PZ - 0.05, { spec: .2 });
 const PAD = Models.padrone(PZ);
-const armObjs = [];
-for (const p of PAD.parts) { const o = add(U(p.geo), p.mat, p.col, 0, 0, 0, { spec: p.spec }); if (p.group === 'rarm') armObjs.push(o); }
+for (const p of PAD.parts) add(U(p.geo), p.mat, p.col, 0, 0, 0, { spec: p.spec });
+const RA = PAD.arm, SKINC = [.21, .17, .135];
+const armU = add(U(RA.upper), 8, [.03, .028, .032], 0, 0, 0, { spec: .6 }), armF = add(U(RA.fore), 8, [.03, .028, .032], 0, 0, 0, { spec: .6 }), armC = add(U(RA.cuff), 0, [.30, .28, .24], 0, 0, 0, { spec: .1 });
+const armH = add(U(RA.skin), 7, SKINC, 0, 0, 0, { spec: .3 }), armN = add(U(RA.nail), 0, [.16, .13, .08], 0, 0, 0, { spec: 2.5 }), armR = add(U(RA.ring), 0, [.55, .36, .08], 0, 0, 0, { spec: 3 });
 const GUN = Models.revolver();
-const gunM = add(U(GUN.metal), 0, [.07, .07, .08], 0, 0, 0, { spec: 4 }), gunW = add(U(GUN.wood), 4, [.1, .035, .015], 0, 0, 0, { spec: .6 });
-const GUN_REST = [0.42, 0.058, -0.6], GUN_HAND = [0.305, 0.115, -0.64];
+const gunM = add(U(GUN.metal), 0, [.22, .22, .24], 0, 0, 0, { spec: 5 }), gunW = add(U(GUN.wood), 4, [.1, .035, .015], 0, 0, 0, { spec: .6 });
+const GUN_REST = [0.43, 0.058, -0.6];
 let armA = 0, armT = 0, muzzle = [0, 0, 0];
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len: a => Math.hypot(a[0], a[1], a[2]), norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp: (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] };
+function frame(z, upHint) { z = v3.norm(z); let x = v3.norm(v3.cross(upHint, z)); const y = v3.cross(z, x); return [...x, ...y, ...z]; }
 function updArm(dt) {
-  armA += (armT - armA) * Math.min(1, dt * (armT > armA ? 3.5 : 1.5));
-  const a = armA, Rr = M3.mul(M3.axis(0, 1, 0, -0.3 * a), M3.axis(1, 0, 0, -0.6 * a)), pv = PAD.shoulder;
-  const tr3 = p => [Rr[0] * p[0] + Rr[3] * p[1] + Rr[6] * p[2], Rr[1] * p[0] + Rr[4] * p[1] + Rr[7] * p[2], Rr[2] * p[0] + Rr[5] * p[1] + Rr[8] * p[2]];
-  const rp = tr3(pv), M = M4.model(pv[0] - rp[0], pv[1] - rp[1], pv[2] - rp[2], Rr);
-  for (const o of armObjs) o.M = M;
-  gunM.emi = 0.8 * a; gunW.emi = 0.5 * a;
-  if (a > 0.06) {
-    const q = tr3([GUN_HAND[0] - pv[0], GUN_HAND[1] - pv[1], GUN_HAND[2] - pv[2]]), gp = [pv[0] + q[0], pv[1] + q[1], pv[2] + q[2]];
-    gunM.M = gunW.M = M4.model(gp[0], gp[1], gp[2], Rr);
-    const mz = tr3(GUN.muzzle); muzzle = [gp[0] + mz[0], gp[1] + mz[1], gp[2] + mz[2]];
+  armA += (armT - armA) * Math.min(1, dt * (armT > armA ? 3 : 1.5));
+  const a = armA, e = a * a * (3 - 2 * a), S0 = RA.sh;
+  // bersaglio del polso: dal bordo del tavolo a braccio teso verso di te, all'altezza della spalla
+  const Waim = [0.2, 0.3, -0.76], aimDir = v3.norm(v3.sub(camE, Waim));
+  const W = v3.lerp(RA.wr, Waim, e); W[1] += Math.sin(e * Math.PI) * 0.12;
+  // IK a due ossa, gomito verso fuori e in basso
+  const d0 = v3.sub(W, S0), d = Math.min(v3.len(d0), RA.L1 + RA.L2 - 1e-3), u = v3.norm(d0);
+  const ax = (RA.L1 * RA.L1 + d * d - RA.L2 * RA.L2) / (2 * d), hh = Math.sqrt(Math.max(0, RA.L1 * RA.L1 - ax * ax));
+  const pole = v3.lerp([0.15, -1, 0.9], [1, -0.9, 0], e); const n = v3.norm(v3.sub(pole, v3.mul(u, v3.dot(pole, u))));
+  const E = v3.add(v3.add(S0, v3.mul(u, ax)), v3.mul(n, hh));
+  const Wr = v3.add(S0, v3.mul(u, d));
+  armU.M = M4.model(...S0, M3.basisY(...v3.sub(E, S0)));
+  const fr = M3.basisY(...v3.sub(Wr, E)); armF.M = armC.M = M4.model(...E, fr);
+  // mano: a riposo piatta sul bordo; in mira ruotata di lato a stringere il calcio
+  const fdir = v3.norm(v3.sub(Wr, E)), handZ = v3.norm(v3.lerp([0, 0, 1], fdir, e));
+  const upH = v3.norm(v3.lerp([0, 1, 0], [0.8, 0.6, 0], e));
+  const HR = frame(handZ, upH);
+  armH.M = armN.M = armR.M = M4.model(...Wr, HR);
+  gunM.emi = 0.25 * a; gunW.emi = 0.4 * a;
+  if (a > 0.2) {
+    const gz = v3.norm(v3.lerp(handZ, aimDir, 0.92)), GR = frame(gz, [0, 1, 0]), GS = 1.7;
+    const gp = v3.add(v3.add(Wr, v3.mul(gz, 0.07 + 0.042 * GS)), v3.mul([GR[3], GR[4], GR[5]], 0.032 * GS));
+    gunM.M = gunW.M = M4.model(...gp, GR.map(v => v * GS));
+    muzzle = v3.add(gp, v3.mul([GR[3] * GUN.muzzle[1] + GR[6] * GUN.muzzle[2], GR[4] * GUN.muzzle[1] + GR[7] * GUN.muzzle[2], GR[5] * GUN.muzzle[1] + GR[8] * GUN.muzzle[2]], GS));
+    if (S.state !== 'death' || !S.bang) { fx.p = [gp[0] + 0.05, gp[1] + 0.25, gp[2] + 0.3]; fx.c = [1, .78, .55]; fx.i = Math.max(fx.i, 0.55 * a); }
+    if (!S.gunHeld) { S.gunHeld = true; SFX.click(1); }
   } else {
-    const r = M3.mul(M3.axis(0, 1, 0, 2.6), M3.axis(0, 0, 1, Math.PI / 2));
-    gunM.M = gunW.M = M4.model(GUN_REST[0], GUN_REST[1] + 0.015, GUN_REST[2], r);
+    S.gunHeld = false;
+    gunM.M = gunW.M = M4.model(GUN_REST[0], GUN_REST[1] + 0.015, GUN_REST[2], M3.mul(M3.axis(0, 1, 0, 2.6), M3.axis(0, 0, 1, Math.PI / 2)));
   }
 }
 // sangue sul tavolo: 0-5 bordi delle buche, 6-9 schizzi grandi
@@ -747,6 +767,7 @@ function drawHud() {
   if (st === 'tally' && S.tally) drawTally(w, h, u);
   drawHudFx(u);
   if (st === 'aim') drawControls(w, h, u, sc);
+  totemButtons(u);
   if (st === 'banner') drawBanner(w, h, u);
   if (st === 'night') drawNightIntro(w, h, u);
   if (st === 'reward') drawReward(w, h, u);
@@ -790,7 +811,7 @@ function drawTopBar(w, h, u) {
     rrect(-gw / 2, -10 * u, gw, 20 * u, 10 * u); cx.fillStyle = i === run.disabled ? 'rgba(40,40,40,.8)' : 'rgba(10,6,4,.7)'; cx.fill();
     cx.strokeStyle = g.def.col; cx.lineWidth = 1.6 * u; cx.stroke();
     txt(tr(g.def.name), 0, 0, 9 * u, i === run.disabled ? '#666' : '#efe4cc', 'center', null);
-    if (S.state === 'aim') btn(gx, gy, gw, 20 * u, () => { S.inspect = { type: 'gesso', def: g.def, g }; g.anim = 0.7; SFX.tick(8); });
+    if (['aim', 'roll', 'tally'].includes(S.state)) btn(gx - 4 * u, gy - 6 * u, gw + 8 * u, 32 * u, () => { S.inspect = { type: 'gesso', def: g.def, g }; g.anim = 0.7; SFX.tick(8); });
     if (i === run.disabled) { cx.strokeStyle = '#ff3a2a'; cx.beginPath(); cx.moveTo(-gw / 2 + 6 * u, 0); cx.lineTo(gw / 2 - 6 * u, 0); cx.stroke(); }
     cx.restore();
   });
@@ -803,6 +824,10 @@ function drawTopBar(w, h, u) {
   }
   txt('🦷 ' + run.teeth, tx + 12 * u, py + 48 * u, 12 * u, '#e9c46a', 'left', null);
   if (S.state === 'aim') { const sw2 = tw, sy2 = py + 66 * u; rrect(tx, sy2, sw2, 22 * u, 11 * u); cx.fillStyle = 'rgba(10,6,4,.7)'; cx.fill(); cx.strokeStyle = 'rgba(200,150,90,.4)'; cx.lineWidth = 1.4 * u; cx.stroke(); txt(tr(run.stecca.name), tx + sw2 / 2, sy2 + 11 * u, 9 * u, '#cdb898', 'center', null); btn(tx, sy2, sw2, 22 * u, () => { S.inspect = { type: 'stecca', def: run.stecca }; SFX.tick(8); }); }
+}
+function totemButtons(u) {
+  if (!run || !['aim', 'roll', 'tally'].includes(S.state)) return;
+  run.gessi.forEach((g, i) => { const [sx, sy, wv] = project(SLOTS[i], 0.08, H / 2 + 0.062); if (wv <= 0) return; const r = 34 * u; btn(sx - r, sy - r, 2 * r, 2 * r, () => { S.inspect = { type: 'gesso', def: g.def, g }; g.anim = 0.8; SFX.tick(8); }); });
 }
 function drawInspect(w, h, u) {
   cx.fillStyle = 'rgba(0,0,0,.72)'; cx.fillRect(0, 0, w, h);
@@ -1041,4 +1066,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__foul = { startDeath, cam(n) { camGoal = n; }, parts, kickLamp, cheat, fireTotem, buildTotems, equipStick, S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };
+window.__foul = { dbg: () => ({ U: Array.from(armU.M), F: Array.from(armF.M), G: Array.from(gunM.M), H: Array.from(armH.M), hideU: armU.hide, mz: muzzle }), startDeath, cam(n) { camGoal = n; }, parts, kickLamp, cheat, fireTotem, buildTotems, equipStick, S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };

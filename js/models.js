@@ -121,19 +121,26 @@ const Models = (() => {
       const r = M3.mul(lean, M3.axis(0, 0, 1, -s * 0.32));
       suit.push(Geo.xf(Geo.box(0.06, 0.24, 0.014), r, [s * 0.058, 0.37, pz + 0.307]));
     }
-    // braccia: il destro (s=+1, quello della pistola) è un gruppo a parte che si può alzare
-    const R_ = { suit: [], hands: [], nails: [], shirt: [], gold: [] };
+    // braccia: il destro (s=+1) è articolato (spalla-gomito-polso) per impugnare la pistola
+    const RA = {};
     for (const s of [-1, 1]) {
-      const G = s > 0 ? R_ : { suit, hands, nails: nailsL, shirt, gold };
       const sh = [s * 0.31, 0.41, pz + 0.12], el = [s * 0.36, 0.2, (pz - 0.69) / 2 + 0.05], wr = [s * 0.31, 0.07, -0.715];
-      G.suit.push(ell(sh, 0.08, 0.065, 0.085));
-      G.suit.push(limb(sh, el, 0.066, 0.058));
-      G.suit.push(limb(el, wr, 0.056, 0.046));
-      G.shirt.push(limb([wr[0], wr[1], wr[2] - 0.022], [wr[0], wr[1] + 0.002, wr[2] + 0.01], 0.044, 0.042));
+      suit.push(ell(sh, 0.08, 0.065, 0.085));
       const hd = hand(s, 1.18);
-      for (const g of hd.skin) G.hands.push(Geo.xf(g, S3(1), wr));
-      for (const g of hd.nail) G.nails.push(Geo.xf(g, S3(1), wr));
-      for (const g of hd.ring) G.gold.push(Geo.xf(g, S3(1), wr));
+      if (s < 0) {
+        suit.push(limb(sh, el, 0.066, 0.058)); suit.push(limb(el, wr, 0.056, 0.046));
+        shirt.push(limb([wr[0], wr[1], wr[2] - 0.022], [wr[0], wr[1] + 0.002, wr[2] + 0.01], 0.044, 0.042));
+        for (const g of hd.skin) hands.push(Geo.xf(g, S3(1), wr));
+        for (const g of hd.nail) nailsL.push(Geo.xf(g, S3(1), wr));
+        for (const g of hd.ring) gold.push(Geo.xf(g, S3(1), wr));
+      } else {
+        const L1 = Math.hypot(el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]), L2 = Math.hypot(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]);
+        RA.sh = sh; RA.el = el; RA.wr = wr; RA.L1 = L1; RA.L2 = L2;
+        RA.upper = Geo.capsule(0.066, 0.058, L1, 14);
+        RA.fore = Geo.merge([Geo.capsule(0.056, 0.046, L2, 14)]);
+        RA.cuff = Geo.xf(Geo.capsule(0.044, 0.042, 0.03, 14), S3(1), [0, L2 - 0.02, 0]);
+        RA.skin = Geo.merge(hd.skin); RA.nail = Geo.merge(hd.nail); RA.ring = Geo.merge(hd.ring);
+      }
     }
     // sigaretta all'angolo della bocca
     const mp = (() => { const d = [0.2, -0.45, 0.93], l = Math.hypot(...d); return hw(headPt(d[0] / l, d[1] / l, d[2] / l)); })();
@@ -152,13 +159,8 @@ const Models = (() => {
         { geo: Geo.merge(eyeball), mat: 0, col: [.004, .002, .002], spec: 4 },
         { geo: cig, mat: 0, col: [.6, .58, .52], spec: .1 },
         { geo: Geo.merge(nailsL), mat: 0, col: [.16, .13, .08], spec: 2.5 },
-        { geo: Geo.merge(R_.suit), mat: 8, col: [.016, .015, .018], spec: .5, group: 'rarm' },
-        { geo: Geo.merge(R_.hands), mat: 7, col: [.21, .17, .135], spec: .3, group: 'rarm' },
-        { geo: Geo.merge(R_.nails), mat: 0, col: [.16, .13, .08], spec: 2.5, group: 'rarm' },
-        { geo: Geo.merge(R_.shirt), mat: 0, col: [.30, .28, .24], spec: .1, group: 'rarm' },
-        { geo: Geo.merge(R_.gold), mat: 0, col: [.55, .36, .08], spec: 3, group: 'rarm' }
       ],
-      shoulder: [0.31, 0.41, pz + 0.12], gunHand: [0.31 - 0.01, 0.1, -0.64],
+      arm: RA,
       eyes: eyes.map(e => [e[0], e[1], e[2] + 0.008]), ember: cigEnd
     };
   }
