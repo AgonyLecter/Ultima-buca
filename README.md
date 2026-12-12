@@ -11,3 +11,4 @@ Un seminterrato, un tavolo sotto una lampada che sfarfalla, e il **Padrone** sed
 Creato da AgonyApp.
 
 Texture e modelli 3D di oggetti e ambiente: Poly Haven (polyhaven.com), licenza CC0.
+Suoni: OpenGameArt.org (CC0) e Mixkit.co (Mixkit Sound Effects Free License). Dettagli in sounds/CREDITS.txt.

@@ -13,9 +13,9 @@ const SFX = (() => {
   const BUF = {}; let loops = {};
   async function loadSamples() {
     let list = []; try { list = await (await fetch('sounds/list.json')).json(); } catch (e) { }
-    for (const f of list) { const n = f.replace(/\.[a-z0-9]+$/i, ''); if (!NAMES.includes(n)) continue;
-      try { const r = await fetch('sounds/' + f); if (!r.ok) continue; const ab = await r.arrayBuffer(); BUF[n] = await new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko)); } catch (e) { }
-    }
+    await Promise.all(list.map(async f => { const n = f.replace(/\.[a-z0-9]+$/i, ''); if (!NAMES.includes(n)) return;
+      try { const r = await fetch('sounds/' + f); if (!r.ok) return; const ab = await r.arrayBuffer(); BUF[n] = await new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko)); } catch (e) { }
+    }));
     if (BUF.ambient) loop('ambient', 0.5); if (BUF.music) loop('music', 0);
     if (BUF.tension) loop('tension', 0);
   }
@@ -89,13 +89,14 @@ const SFX = (() => {
   }
   function beat() {
     const t = ac.currentTime, v = Math.min(1, 0.4 + heartBpm / 200);
-    if (play('heartbeat', v, 1, 0.1)) return;
+    if (play('heartbeat', v, Math.min(2.2, Math.max(1, heartBpm / 55)), 0.1)) return;
     [0, 0.13].forEach((d, i) => { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(i ? 52 : 60, t + d); o.frequency.exponentialRampToValueAtTime(32, t + d + 0.15); const g = ac.createGain(); env(g, t + d, 0.008, (i ? 0.45 : 0.6) * v, 0.18); o.connect(g); g.connect(master); o.start(t + d); o.stop(t + d + 0.3); });
   }
 
   return {
     init,
     get ready() { return !!ac; },
+    loaded() { return Object.keys(BUF); },
     music(level, tension) { setMusic(level, tension); },
     heart(bpm) {
       if (!ac || bpm === heartBpm) return; heartBpm = bpm; clearTimeout(heartTimer);
@@ -123,7 +124,7 @@ const SFX = (() => {
     spin() { if (!ac) return; if (play('spin', 1, 1, 0.6)) return; for (let i = 0; i < 14; i++) noise(0.015, 4000, 6, 0.25 * (1 - i / 14), 'bandpass', i * 0.045, 0.5); },
     gunshot() {
       if (!ac) return;
-      if (BUF.gunshot) { play('gunshot', 1.2, 1, 1.5); if (BUF.tinnitus) setTimeout(() => play('tinnitus', 0.5, 1, 0.2), 200); master.gain.setValueAtTime(0.9, ac.currentTime + 0.15); master.gain.linearRampToValueAtTime(0.3, ac.currentTime + 0.5); master.gain.linearRampToValueAtTime(0.9, ac.currentTime + 5); return; }
+      if (BUF.gunshot) { play('gunshot', 1.2, 0.85, 1.5); tone(60, 0.6, 1.0, 'sine', 0, 26, 1.5); noise(0.5, 6000, 0.4, 0.8, 'lowpass', 0, 2, 200); if (BUF.tinnitus) setTimeout(() => play('tinnitus', 0.5, 1, 0.2), 200); master.gain.setValueAtTime(0.9, ac.currentTime + 0.15); master.gain.linearRampToValueAtTime(0.3, ac.currentTime + 0.5); master.gain.linearRampToValueAtTime(0.9, ac.currentTime + 5); return; }
       noise(0.6, 9000, 0.4, 1.4, 'lowpass', 0, 2.2, 250); noise(0.08, 3000, 0.3, 1.2, 'highpass', 0, 1);
       tone(70, 0.5, 1.2, 'sine', 0, 28, 1.5); tone(140, 0.2, 0.6, 'triangle', 0, 50, 1.5);
       const t = ac.currentTime, o = ac.createOscillator(); o.frequency.value = 4100; const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t + 0.2); g.gain.exponentialRampToValueAtTime(0.06, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 6); o.connect(g); g.connect(master); o.start(t); o.stop(t + 6.2);

@@ -85,6 +85,8 @@ place('wall_clock', placeM(1.0, 0.95, -2.55, 0, 1.3), { skip: /glass/i });
 place('wooden_bookshelf_worn', placeM(-2.4, -0.8, -2.25, 0.25, 1.0));
 place('cigarette_pack', placeM(-0.47, 0.051, -0.63, 0.4, 1.2, -Math.PI / 2));
 place('vintage_lighter', placeM(-0.38, 0.058, -0.6, -0.5, 1.2, -Math.PI / 2));
+place('machete', placeM(-0.82, 0.07, -0.64, Math.PI / 2 + 0.1, 1, -Math.PI / 2));
+place('pliers', placeM(-0.22, 0.06, -0.645, 0.9, 1.1, -Math.PI / 2));
 place('street_rat', placeM(1.6, -0.8, 0.3, 0, 1.7), { key: 'rat' });
 place('hanging_industrial_lamp', placeM(0, 2.49, 0, 0, 0.8), { skip: /glass/i, noCast: true, key: 'lamp' });
 const GUN = { muzzle: [0, 0.045, 0.18] }, RY90 = M4.model(0, 0, 0, M3.axis(0, 1, 0, -Math.PI / 2));
