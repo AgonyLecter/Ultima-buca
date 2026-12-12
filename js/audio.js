@@ -12,8 +12,9 @@ const SFX = (() => {
   const NAMES = ['gunshot', 'cock', 'spin', 'heartbeat', 'breath', 'ball', 'ball2', 'pocket', 'cushion', 'cue', 'phone', 'ambient', 'music', 'tension', 'flicker', 'splat', 'creak', 'crunch', 'foul', 'sting', 'coin', 'paid', 'tinnitus'];
   const BUF = {}; let loops = {};
   async function loadSamples() {
-    for (const n of NAMES) for (const ext of ['mp3', 'ogg', 'wav']) {
-      try { const r = await fetch('sounds/' + n + '.' + ext); if (!r.ok) continue; const ab = await r.arrayBuffer(); BUF[n] = await new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko)); break; } catch (e) { }
+    let list = []; try { list = await (await fetch('sounds/list.json')).json(); } catch (e) { }
+    for (const f of list) { const n = f.replace(/\.[a-z0-9]+$/i, ''); if (!NAMES.includes(n)) continue;
+      try { const r = await fetch('sounds/' + f); if (!r.ok) continue; const ab = await r.arrayBuffer(); BUF[n] = await new Promise((ok, ko) => ac.decodeAudioData(ab, ok, ko)); } catch (e) { }
     }
     if (BUF.ambient) loop('ambient', 0.5); if (BUF.music) loop('music', 0);
     if (BUF.tension) loop('tension', 0);

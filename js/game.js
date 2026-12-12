@@ -39,34 +39,67 @@ const MS = {
 const objs = [];
 function add(mesh, mat, col, x, y, z, o = {}) { const ob = Object.assign({ mesh, mat, col: new Float32Array(col), M: M4.model(x, y, z, o.r || null, o.s || 1), spec: 0 }, o); objs.push(ob); return ob; }
 const WOOD = [.20, .065, .028];
-add(MS.floor, 6, [1, 1, 1], 0, -0.81, 0, { noCast: true });
-add(MS.wallB, 5, [1, 1, 1], 0, 1.7, -2.6, { noCast: true });
-add(MS.wallS, 5, [1, 1, 1], -3.4, 1.7, 0, { noCast: true }); add(MS.wallS, 5, [1, 1, 1], 3.4, 1.7, 0, { noCast: true });
-add(MS.wallB, 5, [1, 1, 1], 0, 1.7, 3.3, { noCast: true });
-add(MS.cloth, 1, [1, 1, 1], 0, -0.01, 0);
-add(MS.railL, 4, WOOD, 0, 0.02, -(H / 2 + RW / 2), { spec: .5 }); add(MS.railL, 4, WOOD, 0, 0.02, H / 2 + RW / 2, { spec: .5 });
-add(MS.railS, 4, WOOD, -(W / 2 + RW / 2), 0.02, 0, { spec: .5 }); add(MS.railS, 4, WOOD, W / 2 + RW / 2, 0.02, 0, { spec: .5 });
-for (const [x0, x1] of [[-W / 2 + 0.09, -0.08], [0.08, W / 2 - 0.09]]) for (const sz of [-1, 1]) add(MS.b(x1 - x0, 0.036, 0.03), 1, [1, 1, 1], (x0 + x1) / 2, 0.018, sz * (H / 2 + 0.006));
-for (const sx of [-1, 1]) add(MS.b(0.03, 0.036, H - 0.18), 1, [1, 1, 1], sx * (W / 2 + 0.006), 0.018, 0);
+const TX = { felt: { a: Engine.tex('assets/tex/caban/d.jpg'), n: Engine.tex('assets/tex/caban/n.jpg'), r: Engine.tex('assets/tex/caban/r.jpg'), mode: 2, s: 2.2 }, feltBox: { a: Engine.tex('assets/tex/caban/d.jpg'), n: Engine.tex('assets/tex/caban/n.jpg'), r: Engine.tex('assets/tex/caban/r.jpg'), mode: 4, s: 2.2 }, wood: { a: Engine.tex('assets/tex/dark_wood/d.jpg'), n: Engine.tex('assets/tex/dark_wood/n.jpg'), r: Engine.tex('assets/tex/dark_wood/r.jpg'), mode: 4, s: 1.4 }, floor: { a: Engine.tex('assets/tex/dark_wooden_planks/d.jpg'), n: Engine.tex('assets/tex/dark_wooden_planks/n.jpg'), r: Engine.tex('assets/tex/dark_wooden_planks/r.jpg'), mode: 2, s: 0.55 }, wall: { a: Engine.tex('assets/tex/damaged_plaster/d.jpg'), n: Engine.tex('assets/tex/damaged_plaster/n.jpg'), r: Engine.tex('assets/tex/damaged_plaster/r.jpg'), mode: 3, s: 0.45 } };
+add(MS.floor, 6, [1, 1, 1], 0, -0.81, 0, { noCast: true, tex: TX.floor });
+add(MS.wallB, 5, [1, 1, 1], 0, 1.7, -2.6, { noCast: true, tex: TX.wall });
+add(MS.wallS, 5, [1, 1, 1], -3.4, 1.7, 0, { noCast: true, tex: TX.wall }); add(MS.wallS, 5, [1, 1, 1], 3.4, 1.7, 0, { noCast: true, tex: TX.wall });
+add(MS.wallB, 5, [1, 1, 1], 0, 1.7, 3.3, { noCast: true, tex: TX.wall });
+add(MS.cloth, 1, [1, 1, 1], 0, -0.01, 0, { tex: TX.felt });
+add(MS.railL, 4, WOOD, 0, 0.02, -(H / 2 + RW / 2), { spec: .5, tex: TX.wood }); add(MS.railL, 4, WOOD, 0, 0.02, H / 2 + RW / 2, { spec: .5, tex: TX.wood });
+add(MS.railS, 4, WOOD, -(W / 2 + RW / 2), 0.02, 0, { spec: .5, tex: TX.wood }); add(MS.railS, 4, WOOD, W / 2 + RW / 2, 0.02, 0, { spec: .5, tex: TX.wood });
+for (const [x0, x1] of [[-W / 2 + 0.09, -0.08], [0.08, W / 2 - 0.09]]) for (const sz of [-1, 1]) add(MS.b(x1 - x0, 0.036, 0.03), 1, [1, 1, 1], (x0 + x1) / 2, 0.018, sz * (H / 2 + 0.006), { tex: TX.feltBox });
+for (const sx of [-1, 1]) add(MS.b(0.03, 0.036, H - 0.18), 1, [1, 1, 1], sx * (W / 2 + 0.006), 0.018, 0, { tex: TX.feltBox });
 for (const k of [-3, -2, -1, 1, 2, 3]) for (const sz of [-1, 1]) add(MS.b(0.014, 0.003, 0.008), 0, [.55, .5, .4], k * W / 8, 0.0515, sz * (H / 2 + RW / 2), { spec: 3 });
 for (const k of [-1, 0, 1]) for (const sx of [-1, 1]) add(MS.b(0.008, 0.003, 0.014), 0, [.55, .5, .4], sx * (W / 2 + RW / 2), 0.0515, k * H / 4, { spec: 3 });
-add(MS.apron, 4, [.12, .038, .016], 0, -0.11, 0, { spec: .3 });
-for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(MS.leg, 4, [.12, .038, .016], sx * (W / 2 + 0.02), -0.2, sz * (H / 2 + 0.02), { spec: .3 });
+add(MS.apron, 4, [.12, .038, .016], 0, -0.11, 0, { spec: .3, tex: TX.wood });
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(MS.leg, 4, [.12, .038, .016], sx * (W / 2 + 0.02), -0.2, sz * (H / 2 + 0.02), { spec: .3, tex: TX.wood });
 const shadeObj = add(MS.shade, 0, [.02, .07, .03], LP[0], 1.64, LP[2], { spec: 1.5, noCast: true });
 const cordObj = add(MS.cord, 0, [.01, .01, .01], LP[0], 2.64, LP[2], { noCast: true });
 add(MS.b(0.026, 0.026, 0.026), 0, [.02, .06, .22], 0.72, 0.063, H / 2 + 0.06, { spec: .2 });
 add(MS.b(0.1, 0.02, 0.1), 0, [.04, .04, .045], -0.62, 0.06, -(H / 2 + 0.06), { spec: 2 });
 // il Padrone, nell'ombra
 const PZ = -1.5;
-add(MS.b(0.64, 1.25, 0.06), 4, [.04, .012, .006], 0, 0.0, PZ - 0.27, { spec: .2 });
-add(MS.b(0.6, 0.07, 0.5), 4, [.04, .012, .006], 0, -0.36, PZ - 0.05, { spec: .2 });
+
 const PAD = Models.padrone(PZ);
 for (const p of PAD.parts) add(U(p.geo), p.mat, p.col, 0, 0, 0, { spec: p.spec });
 const RA = PAD.arm, SKINC = [.21, .17, .135];
 const armU = add(U(RA.upper), 8, [.03, .028, .032], 0, 0, 0, { spec: .6 }), armF = add(U(RA.fore), 8, [.03, .028, .032], 0, 0, 0, { spec: .6 }), armC = add(U(RA.cuff), 0, [.30, .28, .24], 0, 0, 0, { spec: .1 });
 const armH = add(U(RA.skin), 7, SKINC, 0, 0, 0, { spec: .3 }), armN = add(U(RA.nail), 0, [.16, .13, .08], 0, 0, 0, { spec: 2.5 }), armR = add(U(RA.ring), 0, [.55, .36, .08], 0, 0, 0, { spec: 3 });
-const GUN = Models.revolver();
-const gunM = add(U(GUN.metal), 0, [.22, .22, .24], 0, 0, 0, { spec: 5 }), gunW = add(U(GUN.wood), 4, [.1, .035, .015], 0, 0, 0, { spec: .6 });
+// ---------- modelli veri (Poly Haven, CC0) ----------
+const MODELS = {};
+async function place(name, M, o = {}) {
+  let parts; try { parts = await Engine.gltf('assets/models/' + name + '/'); } catch (e) { console.warn('modello', name, e); return []; }
+  const out = [];
+  for (const p of parts) {
+    if (o.skip && o.skip.test((p.name || '') + ' ' + (p.mat.name || ''))) continue;
+    const ob = add(p.mesh, 9, p.mat.col, 0, 0, 0, { spec: 1, tex: p.mat.a ? { a: p.mat.a, n: p.mat.n, r: p.mat.r, mode: 1, metal: p.mat.metal } : null, noCast: !!o.noCast });
+    ob.local = p.M; ob.node = p.name; ob.M = M4.mul(M, p.M); if (o.tint) ob.col.set(o.tint); out.push(ob);
+  }
+  MODELS[o.key || name] = out; return out;
+}
+const placeM = (x, y, z, ry = 0, s = 1, rx = 0) => M4.model(x, y, z, M3.mul(M3.axis(0, 1, 0, ry), M3.axis(1, 0, 0, rx)), s);
+function setModelM(key, M) { for (const o of MODELS[key] || []) o.M = M4.mul(M, o.local); }
+place('ArmChair_01', placeM(0, -0.8, PZ - 0.12, 0, 1.0));
+place('vintage_telephone_wall_clock', placeM(-1.3, 0.05, -2.55, 0, 1.1));
+place('wall_clock', placeM(1.0, 0.95, -2.55, 0, 1.3), { skip: /glass/i });
+place('wooden_bookshelf_worn', placeM(-2.4, -0.8, -2.25, 0.25, 1.0));
+place('cigarette_pack', placeM(-0.47, 0.051, -0.63, 0.4, 1.2, -Math.PI / 2));
+place('vintage_lighter', placeM(-0.38, 0.058, -0.6, -0.5, 1.2, -Math.PI / 2));
+place('street_rat', placeM(1.6, -0.8, 0.3, 0, 1.7), { key: 'rat' });
+place('hanging_industrial_lamp', placeM(0, 2.49, 0, 0, 0.8), { skip: /glass/i, noCast: true, key: 'lamp' });
+const GUN = { muzzle: [0, 0.045, 0.18] }, RY90 = M4.model(0, 0, 0, M3.axis(0, 1, 0, -Math.PI / 2));
+place('service_pistol', M4.model(0, -5, 0), { skip: /magazine|bullet|_b /i, key: 'gun' }).then(p => p.forEach(o => { o.local = M4.mul(RY90, o.local); }));
+const gunM = { emi: 0 }, gunW = { emi: 0 };
+let ratT = 0;
+function updProps(dt) {
+  // lancette dell'orologio a muro = ora della notte
+  const m = run ? run.clock : 1380 + (T * 2) % 600, hr = (m / 60) % 12, mn = m % 60;
+  for (const o of MODELS.wall_clock || []) { let a = 0; if (/minute/i.test(o.node)) a = -mn / 60 * 6.283; else if (/hour/i.test(o.node)) a = -hr / 12 * 6.283; else if (/second/i.test(o.node)) a = -(T % 60) / 60 * 6.283; o.M = M4.mul(M4.mul(placeM(1.0, 0.95, -2.55, 0, 1.3), M4.model(0, 0, 0, M3.axis(0, 0, 1, a))), o.local); }
+  // il ratto gira attorno al tavolo, si ferma, riparte
+  ratT += dt * (Math.sin(T * 0.37) > -0.2 ? 0.18 : 0);
+  const ra = ratT, rx = Math.cos(ra) * 1.7, rz = Math.sin(ra) * 1.05 + 0.1;
+  setModelM('rat', placeM(rx, -0.8 + Math.abs(Math.sin(T * 18)) * 0.004, rz, Math.atan2(-Math.sin(ra) * 1.7, Math.cos(ra) * 1.05) + Math.PI, 1.7));
+}
 const GUN_REST = [0.43, 0.058, -0.6];
 let armA = 0, armT = 0, muzzle = [0, 0, 0];
 const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len: a => Math.hypot(a[0], a[1], a[2]), norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lerp: (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] };
@@ -90,17 +123,17 @@ function updArm(dt) {
   const upH = v3.norm(v3.lerp([0, 1, 0], [0.8, 0.6, 0], e));
   const HR = frame(handZ, upH);
   armH.M = armN.M = armR.M = M4.model(...Wr, HR);
-  gunM.emi = 0.25 * a; gunW.emi = 0.4 * a;
+  for (const o of MODELS.gun || []) o.emi = 0.15 * a;
   if (a > 0.2) {
-    const gz = v3.norm(v3.lerp(handZ, aimDir, 0.92)), GR = frame(gz, [0, 1, 0]), GS = 1.7;
-    const gp = v3.add(v3.add(Wr, v3.mul(gz, 0.07 + 0.042 * GS)), v3.mul([GR[3], GR[4], GR[5]], 0.032 * GS));
-    gunM.M = gunW.M = M4.model(...gp, GR.map(v => v * GS));
+    const gz = v3.norm(v3.lerp(handZ, aimDir, 0.92)), GR = frame(gz, [0, 1, 0]), GS = 1.15;
+    const gp = v3.add(v3.add(Wr, v3.mul(gz, 0.07 + 0.03 * GS)), v3.mul([GR[3], GR[4], GR[5]], 0.035 * GS));
+    setModelM('gun', M4.model(...gp, GR.map(v => v * GS)));
     muzzle = v3.add(gp, v3.mul([GR[3] * GUN.muzzle[1] + GR[6] * GUN.muzzle[2], GR[4] * GUN.muzzle[1] + GR[7] * GUN.muzzle[2], GR[5] * GUN.muzzle[1] + GR[8] * GUN.muzzle[2]], GS));
     if (S.state !== 'death' || !S.bang) { fx.p = [gp[0] + 0.05, gp[1] + 0.25, gp[2] + 0.3]; fx.c = [1, .78, .55]; fx.i = Math.max(fx.i, 0.55 * a); }
     if (!S.gunHeld) { S.gunHeld = true; SFX.click(1); }
   } else {
     S.gunHeld = false;
-    gunM.M = gunW.M = M4.model(GUN_REST[0], GUN_REST[1] + 0.015, GUN_REST[2], M3.mul(M3.axis(0, 1, 0, 2.6), M3.axis(0, 0, 1, Math.PI / 2)));
+    setModelM('gun', M4.model(GUN_REST[0], GUN_REST[1] + 0.004, GUN_REST[2], M3.mul(M3.axis(0, 1, 0, 2.6), M3.axis(1, 0, 0, Math.PI / 2))));
   }
 }
 // sangue sul tavolo: 0-5 bordi delle buche, 6-9 schizzi grandi
@@ -128,8 +161,7 @@ function makeScreenBlood() {
 }
 const eyeObjs = PAD.eyes.map(e => add(MS.sph, 3, [0, 0, 0], e[0], e[1], e[2], { s: 0.0032, noCast: true }));
 const emberObj = add(MS.sph, 3, [2, .5, .1], ...PAD.ember, { s: 0.0055, noCast: true });
-add(MS.b(0.13, 0.22, 0.06), 0, [.20, .01, .01], -1.3, 0.35, -2.53, { spec: 1.5 });
-add(MS.b(0.04, 0.16, 0.04), 0, [.16, .008, .008], -1.36, 0.36, -2.49, { spec: 1.5 });
+
 const phoneBulb = add(MS.sph, 3, [0, 0, 0], -1.3, 0.52, -2.53, { s: 0.022, noCast: true });
 MS.sticks = {}; for (const s of STECCHE) { const k = Models.stick(s.id); MS.sticks[s.id] = { main: U(k.main), extra: k.extra ? U(k.extra) : null, ec: k.ec, es: k.es }; }
 const stick = add(MS.sticks.legno.main, 4, [.42, .25, .1], 0, 0, 0, { spec: 1, hide: true });
@@ -144,6 +176,7 @@ function updLamp(dt) {
   const P = d => [top[0] + Math.sin(a) * d, top[1] - Math.cos(a) * d, 0];
   LPc[0] = P(L)[0]; LPc[1] = P(L)[1];
   shadeObj.M = M4.model(...P(2.0), R); cordObj.M = M4.model(...P(1.0), R); cones[0].M = M4.model(...P(2.2), R);
+  if (MODELS.lamp && MODELS.lamp.length) { shadeObj.hide = true; cordObj.M = M4.model(...P(0.6), R); setModelM('lamp', M4.model(...P(1.15), R.map(v => v * 0.8))); }
   LVPc = M4.mul(M4.persp(125 * Math.PI / 180, 1, 0.3, 3.2), M4.look(LPc, [LPc[0] + Math.sin(a) * 0.3, LPc[1] - 1, LPc[2]], [0, 0, -1]));
 }
 // ---------- particelle 3D ----------
@@ -633,7 +666,7 @@ function update(dt) {
 
   if (S.state === 'roll' || sinking.length) physics(Math.min(dt, 1 / 30));
   if (S.state === 'cheat') updCheat(dt);
-  updLamp(dt); updParts(dt); updTotems(dt); updHudFx(dt);
+  updLamp(dt); updProps(dt); updParts(dt); updTotems(dt); updHudFx(dt);
   for (let i = 0; i < 6; i++) pocketAnim[i] = Math.max(0, pocketAnim[i] - dt * 2.2);
   updatePockets();
   fx.i *= Math.exp(-dt * 5);
