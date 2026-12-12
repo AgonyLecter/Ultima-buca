@@ -181,7 +181,7 @@ void main(){float d=gl_FragCoord.z;vec4 r=fract(d*vec4(16777216.,65536.,256.,1.)
   // materiali: 0 colore, 1 panno, 2 bilia, 3 emissivo, 4 legno, 5 muro, 6 pavimento, 7 pelle, 8 stoffa abito
   const FS = `precision ${HP} float;
 varying vec3 vW,vN,vL;
-uniform float uMat,uTime,uLI,uStripe,uSpec,uNum,uExpo;
+uniform float uMat,uTime,uLI,uStripe,uSpec,uNum,uExpo,uKind;
 uniform vec3 uCol,uCam,uLP;
 uniform vec3 uPk[6];
 uniform vec4 uEm,uPh;
@@ -196,7 +196,7 @@ float shadow(vec3 p,vec3 n){
   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){r+=step(s.z-.0018,unpack(texture2D(uSM,s.xy+vec2(float(i),float(j))*o*1.3)));}
   return r/9.;
 }
-float spotF(vec3 p){vec3 d=p-uLP;float l=length(d);float c=dot(d/l,vec3(0.,-1.,0.));return smoothstep(.34,.93,c)*2.4/(1.+.35*l*l);}
+float spotF(vec3 p){vec3 d=p-uLP;float l=length(d);float c=dot(d/l,vec3(0.,-1.,0.));return smoothstep(.6,.95,c)*2.6/(1.+.35*l*l);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
   vec3 N=normalize(vN);vec3 V=normalize(uCam-vW);
@@ -223,6 +223,16 @@ void main(){
       }
     }
     spec=1.2;gloss=120.;
+    int k=int(uKind+.5);
+    if(k==1){alb=mix(vec3(.16,.16,.18),alb,.3);spec=2.6;gloss=220.;}
+    else if(k==2){alb=vec3(.10,.20,.24);spec=4.;gloss=320.;emi=vec3(.06,.14,.17)*pow(1.-max(dot(N,V),0.),2.)*2.5;}
+    else if(k==3){alb=vec3(.85,.55,.12)*(.85+.15*n2(l.xy*12.));spec=3.5;gloss=160.;}
+    else if(k==4){alb=vec3(.84,.80,.74);float d=length(l.xy);
+      if(l.z>0.){if(d<.45)alb=vec3(.42,.025,.02)*(.6+.5*n2(vec2(atan(l.y,l.x)*6.,d*20.)));if(d<.2)alb=vec3(.005);}
+      if(d>.45||l.z<0.)alb=mix(alb,vec3(.45,.03,.03),smoothstep(.62,.66,n2(l.xy*9.+l.z*7.))*.6);
+      spec=2.;gloss=160.;}
+    else if(k==5){alb=vec3(.72,.65,.48)*(.8+.2*n2(l.xy*20.));float cr=smoothstep(.03,0.,abs(n2(l.xz*5.+l.y*3.)-.5));alb*=1.-.7*cr;spec=.8;gloss=60.;}
+    else if(k==6){alb=vec3(.04,.03,.03);float band=smoothstep(.13,.1,abs(l.y));emi=vec3(1.,.12,.03)*band*(.35+.35*sin(uTime*7.));spec=1.6;gloss=120.;}
   }else if(m==3){alb=vec3(0.);emi=uCol;}
   else if(m==4){
     float g=fbm(vec2((vW.x+vW.z)*1.2,(vW.y*26.+vW.z*8.+vW.x*8.)));
@@ -242,8 +252,13 @@ void main(){
   }else if(m==7){alb=uCol*(.85+.3*fbm(vW.xy*60.+vW.z*20.));wrap=.45;spec=.25;gloss=18.;}
   else if(m==8){alb=uCol*(.85+.3*fbm(vec2(vW.x*30.+vW.z*30.,vW.y*30.)));spec=.18;gloss=12.;wrap=.2;}
   if((m==1||m==4)&&vW.y>-.05){
-    for(int i=0;i<6;i++){vec3 pk=uPk[i];vec2 d=vW.xz-pk.xy;float r=length(d);float rn=r/pk.z;
-      if(rn<1.45){float an=atan(d.y,d.x);float t=fract(an*11./6.2832+pk.x*3.);float tooth=1.+.3*pow(1.-abs(2.*t-1.),1.5);
+    for(int i=0;i<6;i++){vec3 pk=uPk[i];vec2 d=vW.xz-pk.xy;float r=length(d);float pr=abs(pk.z);float rn=r/pr;
+      if(pk.z<0.){if(rn<1.08){float tth=abs(fract(d.x/pr*3.5)-.5)*2.;float yy=d.y/pr;
+          alb=vec3(.10,.015,.012);spec=.3;
+          if(abs(yy)<.5-.28*tth)alb=vec3(.58,.5,.36)*(.8+.2*n2(d*300.));
+          if(abs(yy-(tth-.5)*.2)<.045)alb=vec3(.01,0.,0.);
+          gloss=40.;}
+      }else if(rn<1.45){float an=atan(d.y,d.x);float t=fract(an*11./6.2832+pk.x*3.);float tooth=1.+.3*pow(1.-abs(2.*t-1.),1.5);
         if(rn<1.){alb=vec3(.02,.0,.002)*rn*rn;spec=0.;emi=vec3(.012,0.,0.)*(1.-rn);ao=rn*.5;}
         else if(rn<tooth){alb=vec3(.55,.48,.34)*(.75+.25*n2(vec2(an*30.,rn*12.)));spec=.6;gloss=50.;}
         else if(rn<tooth+.08){ao=.5;}
@@ -259,6 +274,7 @@ void main(){
   col+=lc*pow(max(dot(N,H),0.),gloss)*spec*sp*sh*(gloss/60.+.3)*.5;
   vec3 eL=uEm.xyz-vW;float ed=length(eL);col+=alb*vec3(1.,.3,.06)*uEm.w*max(dot(N,eL/ed)+.2,0.)/(1.+300.*ed*ed);
   vec3 pL=uPh.xyz-vW;float pd=length(pL);col+=alb*vec3(1.,.03,.015)*uPh.w*(.3+.7*max(dot(N,pL/pd),0.))/(1.+1.2*pd*pd);
+  if(m==8||m==7&&uCol.r<.1)col+=vec3(.022,.004,.003)*pow(1.-max(dot(N,V),0.),4.);
   col+=emi;
   col=aces(col*uExpo);
   gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);
@@ -360,7 +376,7 @@ void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));
       if (o.hide) continue;
       if (o.mesh !== last) { bindMesh(o.mesh); last = o.mesh; }
       gl.uniformMatrix4fv(u.uM, false, o.M); gl.uniform1f(u.uMat, o.mat); gl.uniform3fv(u.uCol, o.col);
-      gl.uniform1f(u.uSpec, o.spec || 0); gl.uniform1f(u.uStripe, o.stripe || 0); gl.uniform1f(u.uNum, o.num || 0);
+      gl.uniform1f(u.uSpec, o.spec || 0); gl.uniform1f(u.uStripe, o.stripe || 0); gl.uniform1f(u.uNum, o.num || 0); gl.uniform1f(u.uKind, o.kind || 0);
       gl.drawElements(gl.TRIANGLES, o.mesh.c, gl.UNSIGNED_SHORT, 0);
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);

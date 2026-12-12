@@ -47,7 +47,7 @@ const Models = (() => {
     const HS = 0.14, HC = [0, 0.75, pz + 0.17], tilt = M3.axis(1, 0, 0, 0.16);
     const HR = M3.mul(tilt, S3(HS));
     const hw = p => { const q = [HR[0] * p[0] + HR[3] * p[1] + HR[6] * p[2], HR[1] * p[0] + HR[4] * p[1] + HR[7] * p[2], HR[2] * p[0] + HR[5] * p[1] + HR[8] * p[2]]; return [q[0] + HC[0], q[1] + HC[1], q[2] + HC[2]]; };
-    const skin = [], suit = [], hat = [], band = [], shirt = [], tie = [], gold = [], eyeball = [];
+    const skin = [], hands = [], suit = [], hat = [], band = [], shirt = [], tie = [], gold = [], eyeball = [];
 
     skin.push(Geo.xf(head(), HR, HC));
     for (const s of [-1, 1]) skin.push(Geo.xf(ell([s * 0.79, 0.02, -0.05], 0.07, 0.21, 0.15), HR, HC)); // orecchie
@@ -78,23 +78,23 @@ const Models = (() => {
     }
     // braccia
     for (const s of [-1, 1]) {
-      const sh = [s * 0.31, 0.41, pz + 0.12], el = [s * 0.37, 0.13, pz + 0.24], wr = [s * 0.31, 0.085, -0.69];
+      const sh = [s * 0.31, 0.41, pz + 0.12], el = [s * 0.36, 0.2, (pz - 0.69) / 2 + 0.05], wr = [s * 0.31, 0.085, -0.69];
       suit.push(ell(sh, 0.08, 0.065, 0.085));
       suit.push(limb(sh, el, 0.066, 0.058));
       suit.push(limb(el, wr, 0.056, 0.046));
       shirt.push(limb([wr[0], wr[1], wr[2] - 0.02], [wr[0], wr[1] + 0.004, wr[2] + 0.012], 0.045, 0.043)); // polsino
       // mano: palmo + dita lunghe che scavalcano la sponda
       const pc = [s * 0.30, 0.074, -0.635];
-      skin.push(ell(pc, 0.047, 0.019, 0.055));
+      hands.push(ell(pc, 0.047, 0.019, 0.055));
       const fx = [-0.03, -0.01, 0.01, 0.03];
       fx.forEach((dx, i) => {
         const len = [0.05, 0.062, 0.058, 0.045][s < 0 ? 3 - i : i];
         const a = [pc[0] + dx * s, 0.076, -0.6], b = [a[0] + dx * 0.15, 0.08, a[2] + len], c = [b[0], 0.03, b[2] + 0.018], d = [c[0], -0.005, c[2] + 0.004];
-        skin.push(limb(a, b, 0.0095, 0.009)); skin.push(limb(b, c, 0.009, 0.0082)); skin.push(limb(c, d, 0.008, 0.0065));
+        hands.push(limb(a, b, 0.0095, 0.009)); hands.push(limb(b, c, 0.009, 0.0082)); hands.push(limb(c, d, 0.008, 0.0065));
         if (i === (s < 0 ? 1 : 2)) gold.push(Geo.xf(Geo.lathe([[0.0118, 0.0], [0.0128, 0.003], [0.0118, 0.006], [0.0102, 0.003], [0.0118, 0]], 16), M3.basisY(b[0] - a[0], b[1] - a[1], b[2] - a[2]), [a[0] + (b[0] - a[0]) * 0.55, a[1] + (b[1] - a[1]) * 0.55, a[2] + (b[2] - a[2]) * 0.55]));
       });
       const th = [pc[0] - s * 0.045, 0.072, -0.65];
-      skin.push(limb(th, [th[0] - s * 0.012, 0.07, th[2] + 0.045], 0.011, 0.009));
+      hands.push(limb(th, [th[0] - s * 0.012, 0.07, th[2] + 0.045], 0.011, 0.009));
     }
     // sigaretta all'angolo della bocca
     const mp = (() => { const d = [0.2, -0.45, 0.93], l = Math.hypot(...d); return hw(headPt(d[0] / l, d[1] / l, d[2] / l)); })();
@@ -102,7 +102,8 @@ const Models = (() => {
     const cig = limb(mp, cigEnd, 0.0045, 0.0045);
     return {
       parts: [
-        { geo: Geo.merge(skin), mat: 7, col: [.27, .24, .20], spec: .3 },
+        { geo: Geo.merge(skin), mat: 7, col: [.05, .045, .04], spec: .2 },
+        { geo: Geo.merge(hands), mat: 7, col: [.30, .27, .22], spec: .3 },
         { geo: Geo.merge(suit), mat: 8, col: [.016, .015, .018], spec: .5 },
         { geo: Geo.merge(hat), mat: 8, col: [.013, .012, .012], spec: .4 },
         { geo: Geo.merge(band), mat: 8, col: [.07, .008, .008], spec: .4 },
