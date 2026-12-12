@@ -181,7 +181,8 @@ void main(){float d=gl_FragCoord.z;vec4 r=fract(d*vec4(16777216.,65536.,256.,1.)
   // materiali: 0 colore, 1 panno, 2 bilia, 3 emissivo, 4 legno, 5 muro, 6 pavimento, 7 pelle, 8 stoffa abito
   const FS = `precision ${HP} float;
 varying vec3 vW,vN,vL;
-uniform float uMat,uTime,uLI,uStripe,uSpec,uNum,uExpo,uKind;
+uniform float uMat,uTime,uLI,uStripe,uSpec,uNum,uExpo,uKind,uWet,uEmi;
+uniform vec4 uFx;uniform vec3 uFxC;
 uniform vec3 uCol,uCam,uLP;
 uniform vec3 uPk[6];
 uniform vec4 uEm,uPh;
@@ -209,6 +210,7 @@ void main(){
     float st=smoothstep(.62,.72,fbm(q*2.2+vec2(7.,3.)));alb=mix(alb,vec3(.045,.012,.008),st*.55);
     alb*=.9+.2*smoothstep(1.1,0.,length(q*vec2(.75,1.5)));
     spec=.04;gloss=8.;
+    if(uWet>0.){float pd=smoothstep(.45,.6,fbm(q*3.+vec2(3.,1.)));alb*=1.-.45*uWet;spec=mix(.04,1.4,uWet*(.4+.6*pd));gloss=mix(8.,140.,uWet);}
   }else if(m==2){
     vec3 l=normalize(vL);vec3 iv=vec3(.80,.74,.60);
     if(uStripe<-.5){alb=iv;alb=mix(alb,vec3(.5,.02,.02),smoothstep(.93,.95,l.z));}
@@ -275,7 +277,8 @@ void main(){
   vec3 eL=uEm.xyz-vW;float ed=length(eL);col+=alb*vec3(1.,.3,.06)*uEm.w*max(dot(N,eL/ed)+.2,0.)/(1.+300.*ed*ed);
   vec3 pL=uPh.xyz-vW;float pd=length(pL);col+=alb*vec3(1.,.03,.015)*uPh.w*(.3+.7*max(dot(N,pL/pd),0.))/(1.+1.2*pd*pd);
   if(m==8||m==7&&uCol.r<.1)col+=vec3(.022,.004,.003)*pow(1.-max(dot(N,V),0.),4.);
-  col+=emi;
+  vec3 fL=uFx.xyz-vW;float fd=length(fL);col+=alb*uFxC*uFx.w*max(dot(N,fL/fd)+.2,0.)/(1.+8.*fd*fd);
+  col+=emi+alb*uEmi;
   col=aces(col*uExpo);
   gl_FragColor=vec4(pow(col,vec3(1./2.2)),1.);
 }`;
@@ -301,13 +304,20 @@ void main(){vec2 p=vL.xy;float r=length(p);
 varying vec3 vW,vN,vL;uniform float uA;uniform vec3 uTint;
 void main(){float r=length(vL.xy);float a=exp(-r*r*5.)*.6+exp(-r*r*40.)*.6;gl_FragColor=vec4(uTint*a*uA*smoothstep(1.,.8,r),1.);}`;
 
+  const FS_PART = `precision ${HP} float;
+varying vec3 vW,vN,vL;uniform float uA,uShape;uniform vec3 uTint;
+void main(){vec2 p=vL.xy;float r=length(p);float a;
+  if(uShape>1.5){a=step(abs(p.x),.25)*step(abs(p.y),1.);}            // scheggia
+  else if(uShape>.5){a=smoothstep(1.,.0,r);a*=a;}                     // morbida
+  else{a=smoothstep(1.,.7,r);}                                         // goccia piena
+  a*=uA;gl_FragColor=vec4(uTint*a,a);}`;
   const VS_Q = `attribute vec3 aP;varying vec2 vUv;void main(){vUv=aP.xy*.5+.5;gl_Position=vec4(aP.xy,0.,1.);}`;
   const FS_VIG = `precision mediump float;varying vec2 vUv;uniform float uTen;uniform vec2 uAsp;
 void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));gl_FragColor=vec4(vec3(mix(.25,1.,v)),1.);}`;
   const FS_FLASH = `precision mediump float;uniform vec4 uFlash;void main(){gl_FragColor=uFlash;}`;
 
   const P = {
-    scene: prog(VS, FS), sh: prog(VS_SH, FS_SH), cone: prog(VS, FS_CONE), smoke: prog(VS, FS_SMOKE), glow: prog(VS, FS_GLOW),
+    scene: prog(VS, FS), sh: prog(VS_SH, FS_SH), part: prog(VS, FS_PART), cone: prog(VS, FS_CONE), smoke: prog(VS, FS_SMOKE), glow: prog(VS, FS_GLOW),
     vig: prog(VS_Q, FS_VIG), flash: prog(VS_Q, FS_FLASH)
   };
   const quad = upload({ P: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], N: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], I: [0, 1, 2, 0, 2, 3] });
@@ -368,7 +378,7 @@ void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));
     s = P.scene; gl.useProgram(s.p); const u = s.u;
     gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniformMatrix4fv(u.uLVP, false, f.lvp); gl.uniform3fv(u.uCam, f.cam); gl.uniform3fv(u.uLP, f.lp);
     gl.uniform1f(u.uLI, f.li); gl.uniform1f(u.uTime, f.time); gl.uniform3fv(u.uPk, f.pockets);
-    gl.uniform4fv(u.uEm, f.ember); gl.uniform4fv(u.uPh, f.phone); gl.uniform1f(u.uExpo, f.expo);
+    gl.uniform4fv(u.uEm, f.ember); gl.uniform4fv(u.uPh, f.phone); gl.uniform1f(u.uExpo, f.expo); gl.uniform1f(u.uWet, f.wet || 0); gl.uniform4fv(u.uFx, f.fx); gl.uniform3fv(u.uFxC, f.fxc);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smTex); gl.uniform1i(u.uSM, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, numTex); gl.uniform1i(u.uNT, 1);
     last = null;
@@ -376,7 +386,7 @@ void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));
       if (o.hide) continue;
       if (o.mesh !== last) { bindMesh(o.mesh); last = o.mesh; }
       gl.uniformMatrix4fv(u.uM, false, o.M); gl.uniform1f(u.uMat, o.mat); gl.uniform3fv(u.uCol, o.col);
-      gl.uniform1f(u.uSpec, o.spec || 0); gl.uniform1f(u.uStripe, o.stripe || 0); gl.uniform1f(u.uNum, o.num || 0); gl.uniform1f(u.uKind, o.kind || 0);
+      gl.uniform1f(u.uSpec, o.spec || 0); gl.uniform1f(u.uStripe, o.stripe || 0); gl.uniform1f(u.uNum, o.num || 0); gl.uniform1f(u.uKind, o.kind || 0); gl.uniform1f(u.uEmi, o.emi || 0);
       gl.drawElements(gl.TRIANGLES, o.mesh.c, gl.UNSIGNED_SHORT, 0);
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
@@ -384,6 +394,13 @@ void main(){vec2 c=(vUv-.5)*uAsp;float v=smoothstep(.95-uTen*.25,.25,length(c));
     gl.uniformMatrix4fv(s.u.uVP, false, f.vp); gl.uniform3fv(s.u.uCam, f.cam); gl.uniform1f(s.u.uTime, f.time); gl.uniform1f(s.u.uLI, f.li);
     for (const c of f.cones) { bindMesh(c.mesh); gl.uniform1f(s.u.uH, c.h); gl.uniformMatrix4fv(s.u.uM, false, c.M); gl.drawElements(gl.TRIANGLES, c.mesh.c, gl.UNSIGNED_SHORT, 0); }
     billboards('smoke', f.smokes, f.vp, f.time);
+    if (f.parts.length) {
+      s = P.part; gl.useProgram(s.p); bindMesh(quad); gl.uniformMatrix4fv(s.u.uVP, false, f.vp);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const k of f.parts) if (!k.add) { gl.uniform1f(s.u.uA, k.a); gl.uniform1f(s.u.uShape, k.shape); gl.uniform3fv(s.u.uTint, k.tint); gl.uniformMatrix4fv(s.u.uM, false, k.M); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); }
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (const k of f.parts) if (k.add) { gl.uniform1f(s.u.uA, k.a); gl.uniform1f(s.u.uShape, k.shape); gl.uniform3fv(s.u.uTint, k.tint); gl.uniformMatrix4fv(s.u.uM, false, k.M); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0); }
+    }
     billboards('glow', f.glows, f.vp, f.time);
     gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
     s = P.vig; gl.useProgram(s.p); bindMesh(quad); gl.uniform1f(s.u.uTen, f.ten); gl.uniform2f(s.u.uAsp, scrW / scrH, 1);

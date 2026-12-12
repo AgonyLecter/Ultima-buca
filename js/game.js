@@ -48,8 +48,8 @@ add(MS.railL, 4, WOOD, 0, 0.02, -(H / 2 + RW / 2), { spec: .5 }); add(MS.railL, 
 add(MS.railS, 4, WOOD, -(W / 2 + RW / 2), 0.02, 0, { spec: .5 }); add(MS.railS, 4, WOOD, W / 2 + RW / 2, 0.02, 0, { spec: .5 });
 add(MS.apron, 4, [.12, .038, .016], 0, -0.11, 0, { spec: .3 });
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(MS.leg, 4, [.12, .038, .016], sx * (W / 2 + 0.02), -0.2, sz * (H / 2 + 0.02), { spec: .3 });
-add(MS.shade, 0, [.02, .07, .03], LP[0], 1.64, LP[2], { spec: 1.5, noCast: true });
-add(MS.cord, 0, [.01, .01, .01], LP[0], 2.64, LP[2], { noCast: true });
+const shadeObj = add(MS.shade, 0, [.02, .07, .03], LP[0], 1.64, LP[2], { spec: 1.5, noCast: true });
+const cordObj = add(MS.cord, 0, [.01, .01, .01], LP[0], 2.64, LP[2], { noCast: true });
 add(MS.b(0.026, 0.026, 0.026), 0, [.02, .06, .22], 0.72, 0.063, H / 2 + 0.06, { spec: .2 });
 add(MS.b(0.1, 0.02, 0.1), 0, [.04, .04, .045], -0.62, 0.06, -(H / 2 + 0.06), { spec: 2 });
 // il Padrone, nell'ombra
@@ -63,24 +63,103 @@ const emberObj = add(MS.sph, 3, [2, .5, .1], ...PAD.ember, { s: 0.0055, noCast: 
 add(MS.b(0.13, 0.22, 0.06), 0, [.20, .01, .01], -1.3, 0.35, -2.53, { spec: 1.5 });
 add(MS.b(0.04, 0.16, 0.04), 0, [.16, .008, .008], -1.36, 0.36, -2.49, { spec: 1.5 });
 const phoneBulb = add(MS.sph, 3, [0, 0, 0], -1.3, 0.52, -2.53, { s: 0.022, noCast: true });
-const stick = add(MS.stick, 4, [.42, .25, .1], 0, 0, 0, { spec: 1, hide: true });
+MS.sticks = {}; for (const s of STECCHE) { const k = Models.stick(s.id); MS.sticks[s.id] = { main: U(k.main), extra: k.extra ? U(k.extra) : null, ec: k.ec, es: k.es }; }
+const stick = add(MS.sticks.legno.main, 4, [.42, .25, .1], 0, 0, 0, { spec: 1, hide: true });
+const stickX = add(MS.sticks.legno.main, 0, [.5, .35, .08], 0, 0, 0, { spec: 3, hide: true });
+function equipStick() { const s = run.stecca, m = MS.sticks[s.id]; stick.mesh = m.main; stick.col.set(s.wood); stick.mat = s.id === 'osso' ? 7 : s.id === 'piombo' ? 0 : 4; stick.spec = s.id === 'piombo' ? 2 : 1; stickX.noMesh = !m.extra; if (m.extra) { stickX.mesh = m.extra; stickX.col.set(m.ec); stickX.spec = m.es; } }
+// lampada che può oscillare
+const swing = { a: 0, v: 0 }, LPc = LP.slice(); let LVPc = null;
+function kickLamp(f) { swing.v += f * (Math.random() < 0.5 ? -1 : 1); }
+function updLamp(dt) {
+  swing.v += (-9.8 / 2.16 * Math.sin(swing.a)) * dt; swing.v *= Math.exp(-dt * 0.35); swing.a += swing.v * dt;
+  const top = [0, 3.64, 0], L = 2.16, a = swing.a, R = M3.axis(0, 0, 1, a);
+  const P = d => [top[0] + Math.sin(a) * d, top[1] - Math.cos(a) * d, 0];
+  LPc[0] = P(L)[0]; LPc[1] = P(L)[1];
+  shadeObj.M = M4.model(...P(2.0), R); cordObj.M = M4.model(...P(1.0), R); cones[0].M = M4.model(...P(2.2), R);
+  LVPc = M4.mul(M4.persp(125 * Math.PI / 180, 1, 0.3, 3.2), M4.look(LPc, [LPc[0] + Math.sin(a) * 0.3, LPc[1] - 1, LPc[2]], [0, 0, -1]));
+}
+// ---------- particelle 3D ----------
+const parts = [];
+function spawn(o) { if (parts.length > 280) parts.shift(); parts.push(Object.assign({ vx: 0, vy: 0, vz: 0, t: 0, life: 1, size: 0.01, grow: 0, a: 1, add: false, shape: 1, grav: 0, drag: 1, tint: [1, 1, 1], floor: true }, o)); }
+const hexLin = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+function burst(x, y, z, n, k) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, e = Math.random() * (k.up || 1), sp = (k.speed || 0.5) * (0.4 + Math.random() * 0.8);
+    spawn({ x, y, z, vx: Math.cos(a) * sp * (k.spread || 1), vy: e * sp * (k.vy || 1), vz: Math.sin(a) * sp * (k.spread || 1), life: (k.life || 0.8) * (0.6 + Math.random() * 0.7), size: (k.size || 0.012) * (0.6 + Math.random() * 0.8), grow: k.grow || 0, add: !!k.add, shape: k.shape ?? 1, grav: k.grav || 0, drag: k.drag ?? 2, tint: k.tint, a: k.a || 1, floor: k.floor !== false });
+  }
+}
+function updParts(dt) {
+  for (const p of parts) {
+    p.t += dt; p.vy -= p.grav * dt; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; p.vz *= d;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt;
+    if (p.floor && p.y < 0.002 && Math.abs(p.x) < W / 2 + RW && Math.abs(p.z) < H / 2 + RW) { p.y = 0.002; p.vy = 0; p.vx *= 0.3; p.vz *= 0.3; }
+  }
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].life) parts.splice(i, 1);
+}
+// luce temporanea (esplosioni, schegge...)
+const fx = { p: [0, 0.2, 0], i: 0, c: [1, .5, .1] };
+function flashLight(x, y, z, i, c) { fx.p = [x, y, z]; fx.i = i; fx.c = c; }
+// ---------- totem dei gessi sulla sponda ----------
+const SLOTS = [-0.8, -0.4, 0.4, 0.8];
+function buildTotems() {
+  for (const o of objs.filter(o => o.totem)) objs.splice(objs.indexOf(o), 1);
+  if (!run) return;
+  run.gessi.forEach((g, i) => {
+    g.anim = g.anim || 0;
+    if (!MS['tot_' + g.def.id]) MS['tot_' + g.def.id] = Models.totem(g.def.totem || 'chalk', hexLin(g.def.col).map(v => v * v)).map(p => Object.assign({}, p, { mesh: U(p.geo), geo: null }));
+    g.objs = MS['tot_' + g.def.id].map(p => add(p.mesh, p.mat, p.col, 0, 0, 0, { spec: p.spec, kind: p.kind || 0, totem: true, part: p, slot: i }));
+  });
+}
+function updTotems(dt) {
+  if (!run) return;
+  const c = balls[0];
+  run.gessi.forEach((g, i) => {
+    if (!g.objs) return;
+    g.anim = Math.max(0, (g.anim || 0) - dt * 1.6);
+    const dis = i === run.disabled, a = g.anim, grow = g.def.grow ? Math.min(1.8, 1 + (g.n || 0) * 0.04) : 1;
+    const sx = SLOTS[i], sy = 0.05 + Math.sin(a * Math.PI) * 0.06, sz = H / 2 + 0.062, s = (1.9 + 0.5 * Math.sin(a * Math.PI)) * grow;
+    for (const o of g.objs) {
+      const p = o.part; let Rm = M3.axis(0, 1, 0, Math.sin(a * 12) * 0.25 * a), pv = p.pivot || [0, 0, 0], centered = false;
+      if (p.anim === 'eye') { centered = true; const ex = sx, ez = sz; const d = c ? [c.x - ex, 0.074 - sy - 0.02, c.z - ez] : [0, 0.3, -1]; Rm = M3.basis(d[0], d[1] * 0.5 + 0.15, d[2]); }
+      else if (p.anim === 'flame') { centered = true; const k = turn && run ? Math.max(0.15, turn.shots / turn.maxShots) : 1; Rm = S3(k, k * (1 + Math.sin(T * 23) * 0.15 + Math.sin(T * 9) * 0.1), k); o.col.set([3 * k + a * 4, 1.4 * k + a * 2, .3 * k]); }
+      else if (p.anim === 'jaw') Rm = M3.mul(Rm, M3.axis(1, 0, 0, 0.1 + 0.6 * a + 0.05 * Math.sin(T * 2)));
+      else if (p.anim === 'jawUp') Rm = M3.mul(Rm, M3.axis(1, 0, 0, -(0.15 + 0.18 * (0.5 + 0.5 * Math.sin(T * 3.2)) + 0.6 * a)));
+      else if (p.anim === 'finger') Rm = M3.mul(Rm, M3.axis(1, 0, 0, -Math.max(0, Math.sin(T * 5 - p.i * 0.8)) * 0.35 - a * 0.6));
+      else if (p.anim === 'ring' && S.ringing) Rm = M3.axis(0, 1, 0, Math.sin(T * 70) * 0.15);
+      if (p.anim === 'seal') o.emi = a * 6;
+      else if (p.anim !== 'flame') o.emi = dis ? 0 : a * 1.5;
+      const r9 = Rm.map(v => v * s);
+      const q = centered ? pv : [pv[0] - (Rm[0] * pv[0] + Rm[3] * pv[1] + Rm[6] * pv[2]), pv[1] - (Rm[1] * pv[0] + Rm[4] * pv[1] + Rm[7] * pv[2]), pv[2] - (Rm[2] * pv[0] + Rm[5] * pv[1] + Rm[8] * pv[2])];
+      o.M = M4.model(sx + q[0] * s, sy + q[1] * s, sz + q[2] * s, r9);
+      o.hide = false;
+    }
+  });
+}
+function fireTotem(i) {
+  const g = run.gessi[i]; if (!g) return; g.anim = 1;
+  burst(SLOTS[i], 0.12, H / 2 + 0.062, 18, { tint: hexLin(g.def.col).map(v => Math.min(1, v + 0.25)), add: true, speed: 0.6, up: 2, life: 0.7, size: 0.01, grav: 1 });
+  SFX.tick(10 + i * 3);
+}
 const stickTip = add(MS.tip, 0, [.03, .07, .25], 0, 0, 0, { hide: true });
 const cones = [{ mesh: MS.beam, h: 1.44, M: M4.model(LP[0], 1.44, LP[2], null, 1) }];
+const handG = Geo.merge(Models.totem('hand').map(p => Geo.xf(p.geo, S3(2.4))));
+const cheatHand = add(U(handG), 7, [.30, .27, .22], 0, 0, 0, { spec: .3, hide: true });
 const LVP = M4.mul(M4.persp(125 * Math.PI / 180, 1, 0.3, 3.2), M4.look(LP, [LP[0], LP[1] - 1, LP[2]], [0, 0, -1]));
 
 // ---------- partita (run) ----------
 let run = null, turn = null;
 function newRun() {
   run = { night: 1, turn: 0, teeth: 4, gessi: [], stecca: STECCHE[0], set: {}, boss: null, closed: [], disabled: -1, clock: 1380, bossOrder: shuffle(BOSSES.filter(b => !b.final)) };
-  stick.col.set(run.stecca.wood);
+  equipStick(); buildTotems();
 }
 const has = id => run.gessi.some((g, i) => g.def.id === id && i !== run.disabled);
 const gflag = k => run.gessi.reduce((a, g, i) => i === run.disabled ? a : a || g.def[k], 0);
 function maxShots() { let n = RUN.baseShots + (run.stecca.shots || 0); run.gessi.forEach((g, i) => { if (i !== run.disabled && g.def.shots) n += g.def.shots; }); return Math.max(2, n); }
 function pocketScale() { return (run && gflag('pocket')) || 1; }
+const pocketAnim = [0, 0, 0, 0, 0, 0];
 function updatePockets() {
   const ps = pocketScale();
-  POCKETS.forEach((p, i) => { pocketU[i * 3] = p[0]; pocketU[i * 3 + 1] = p[1]; pocketU[i * 3 + 2] = run && run.closed.includes(i) ? -p[2] : p[2] * ps; });
+  POCKETS.forEach((p, i) => { const a = pocketAnim[i], chew = a > 0 ? 1 - 0.55 * Math.sin((1 - a) * Math.PI) : 1; pocketU[i * 3] = p[0]; pocketU[i * 3 + 1] = p[1]; pocketU[i * 3 + 2] = run && run.closed.includes(i) ? -p[2] : p[2] * ps * chew; });
 }
 const isOpen = i => !(run && run.closed.includes(i));
 
@@ -151,22 +230,35 @@ function physics(dt) {
   }
 }
 function moving() { return balls.some(b => b.on && (b.vx || b.vz)) || sinking.length > 0; }
-function rail(b, v) { SFX.thud(v); if (shot && b.n === 0) shot.rails++; }
+function rail(b, v) {
+  SFX.thud(v); if (shot && b.n === 0) shot.rails++;
+  if (v > 0.4) burst(b.x, R * 0.6, b.z, Math.min(10, 2 + v * 3), { tint: [.35, .25, .15], speed: 0.15 + v * 0.08, up: 1, life: 0.7, size: 0.007, grow: 0.02, drag: 3 });
+  if (b.n === 0 && shot && run && has('sangue')) { burst(b.x, R, b.z, 10, { tint: [.35, .01, .01], speed: 0.6, up: 2, life: 1.3, size: 0.006, grav: 3, shape: 0, drag: 1 }); const gi = run.gessi.findIndex(x => x.def.id === 'sangue'); if (gi >= 0) run.gessi[gi].anim = Math.max(run.gessi[gi].anim, 0.5); }
+  if (v > 1.5) kickLamp(0.01 * v);
+}
 function hit(a, c, v) {
   SFX.click(v);
+  if (v > 1.6) burst((a.x + c.x) / 2, R, (a.z + c.z) / 2, Math.min(12, v * 2.5), { tint: [1, .75, .4], add: true, shape: 2, speed: 0.5 + v * 0.3, up: 0.8, life: 0.25, size: 0.005, drag: 4 });
+  if (a.sp && a.sp.id === 'dente' || c.sp && c.sp.id === 'dente') burst((a.x + c.x) / 2, R, (a.z + c.z) / 2, 5, { tint: [.7, .65, .5], shape: 2, speed: 0.5, up: 1, life: 0.5, size: 0.004, grav: 3 });
   if (!shot) return;
   if (a.sp && a.sp.id === 'dente') a.bites++;
   if (c.sp && c.sp.id === 'dente') c.bites++;
   if (a.n === 0 || c.n === 0) shot.touched.add(a.n === 0 ? c.n : a.n);
 }
 function pot(b, p) {
+  const pi = POCKETS.indexOf(p); if (pi >= 0) pocketAnim[pi] = 1;
+  burst(p[0], 0.01, p[1], 14, { tint: [.25, .01, .01], speed: 0.5, up: 2.5, life: 0.9, size: 0.008, grav: 2.5, shape: 0, drag: 1.5 });
+  burst(p[0], 0.02, p[1], 6, { tint: [.02, .01, .01], speed: 0.15, up: 2, life: 1.2, size: 0.02, grow: 0.05, drag: 2 });
+  if (b.sp && b.sp.id === 'vetro') { burst(b.x, R, b.z, 26, { tint: [.5, .85, 1], add: true, shape: 2, speed: 1.2, up: 2, life: 0.8, size: 0.007, grav: 3, drag: 1 }); flashLight(b.x, 0.15, b.z, 1.2, [.4, .8, 1]); SFX.click(4); SFX.click(3); }
+  if (b.sp && b.sp.id === 'oro') { burst(b.x, R, b.z, 20, { tint: [1, .75, .2], add: true, speed: 0.6, up: 3, life: 1.1, size: 0.007, grav: 1.5 }); flashLight(b.x, 0.15, b.z, 0.9, [1, .7, .2]); }
   b.on = false; b.sx = b.x; b.sz = b.z; b.px = p[0]; b.pz = p[1]; b.st = 0; sinking.push(b);
   SFX.gulp(); shake(0.008);
   if (!shot) return;
   shot.potted.push(b);
   if (b.n) popup(b.x, 0.1, b.z, '+' + val(b.n) * (b.sp && b.sp.id === 'piombo' ? 2 : 1), '#8ec5ff');
   if (b.sp && b.sp.id === 'bomba') {
-    SFX.sting(); shake(0.03); flash = [1, .5, .2, .25];
+    SFX.sting(); shake(0.04); flash = [1, .5, .2, .25]; kickLamp(0.35); flashLight(b.x, 0.25, b.z, 4, [1, .45, .1]);
+    burst(b.x, R, b.z, 40, { tint: [1, .5, .1], add: true, speed: 1.6, up: 2, life: 0.6, size: 0.012, drag: 3 }); burst(b.x, R, b.z, 16, { tint: [.06, .05, .05], speed: 0.4, up: 3, life: 2, size: 0.04, grow: 0.12, drag: 2, floor: false });
     for (const o of balls) { if (!o.on || o === b) continue; const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz); if (d < 0.45 && d > 0) { const f = 2.2 * (1 - d / 0.45); o.vx += dx / d * f; o.vz += dz / d * f; } }
   }
 }
@@ -182,7 +274,8 @@ const CAMS = {
   aim: { e: [0, 1.85, 1.72], t: [0, -0.2, -0.5], fov: 48 },
   boss: { e: [0.05, 0.75, 0.35], t: [0, 0.62, -1.5], fov: 36 },
   shop: { e: [0, 0.95, 0.55], t: [0, 0.15, -0.9], fov: 46 },
-  title: { e: [1.5, 0.9, 1.7], t: [0, 0.2, -0.6], fov: 44 }
+  title: { e: [1.5, 0.9, 1.7], t: [0, 0.2, -0.6], fov: 44 },
+  rail: { e: [0, 0.32, 1.25], t: [0, 0.06, 0.6], fov: 40 }
 };
 const cam = { e: CAMS.title.e.slice(), t: CAMS.title.t.slice(), fov: 44 };
 let camGoal = 'title', shakeA = 0, VP = null, IVP = null, VIEW = null, camE = [0, 0, 0];
@@ -254,6 +347,7 @@ function shoot() {
   const c = cue(), sp = (0.4 + S.power * 5.6) * (run.stecca.power || 1), d = wobbleDir(S.aimDir);
   c.vx = d[0] * sp; c.vz = d[1] * sp;
   SFX.cue(S.power); shake(0.003 + S.power * 0.008);
+  { const gc = run.gessi.length ? hexLin(run.gessi[0].def.col) : [.5, .7, 1]; burst(c.x - d[0] * R, R, c.z - d[1] * R, 8 + S.power * 14, { tint: gc.map(v => v * 0.6 + 0.3), speed: 0.25 + S.power * 0.5, up: 1.2, life: 0.9, size: 0.008, grow: 0.03, drag: 3 }); if (has('patto')) { const gi = run.gessi.findIndex(x => x.def.id === 'patto'); run.gessi[gi].anim = 0.6; } }
   for (const b of balls) b.bites = 0;
   shot = { rails: 0, touched: new Set(), potted: [], first: turn.first, ringing: S.ringing };
   turn.shots--; turn.first = false; S.state = 'roll'; S.power = 0; S.firstShot = false; ctl.aimId = ctl.fineId = ctl.powId = null;
@@ -282,7 +376,7 @@ function setupTurn() {
   rack(); updatePockets();
   const c = cue(), t = balls[1], dx = t.x - c.x, dz = t.z - c.z, l = Math.hypot(dx, dz); S.aimDir = [dx / l, dz / l];
   S.state = 'banner'; S.t = 0; camGoal = 'aim';
-  if (run.boss) { SFX.sting(); blackout = 0.3; } else SFX.creak();
+  if (run.boss) { SFX.sting(); blackout = 0.3; kickLamp(0.18); eyeT = 2; } else SFX.creak();
 }
 function computeShot(s) {
   const pots = s.potted.filter(b => b.n !== 0), foul = s.potted.some(b => b.n === 0);
@@ -302,7 +396,7 @@ function computeShot(s) {
     if (s.touched.size >= 2) { c.mult += 1; lines.push([tr(STR.carom), '', '#e9d77a']); }
   }
   const trig = [];
-  const runG = after => run.gessi.forEach((g, i) => { if (i === run.disabled || !g.def.score || !!g.def.after !== after) return; const r = g.def.score(c, g); if (r) { lines.push([tr(g.def.name), r, g.def.col]); trig.push(i); } });
+  const runG = after => run.gessi.forEach((g, i) => { if (i === run.disabled || !g.def.score || !!g.def.after !== after) return; const r = g.def.score(c, g); if (r) { lines.push([tr(g.def.name), r, g.def.col, i]); trig.push(i); } });
   runG(false);
   if (pots.length && run.stecca.mult) { c.mult += run.stecca.mult; lines.push([tr(run.stecca.name), '+' + run.stecca.mult + ' ' + tr(STR.mult), '#d8cfb8']); }
   if (pots.some(b => b.n === 8)) { const f = gflag('eight') || 2; c.mult *= f; lines.push([tr(STR.eight).replace('2', f), '', '#c79bff']); blackout = 0.35; SFX.sting(); }
@@ -319,7 +413,7 @@ function endShot() {
   const r = computeShot(s);
   if (r.foul) {
     respawnCue(); eyeT = 1.6;
-    if (r.penalty) { turn.shots = Math.max(0, turn.shots - r.penalty); flash = [0.5, 0, 0, 0.4]; shake(0.025); SFX.foul(); say(rnd(LINES.foul)); }
+    if (r.penalty) { turn.shots = Math.max(0, turn.shots - r.penalty); flash = [0.5, 0, 0, 0.4]; shake(0.025); SFX.foul(); say(rnd(LINES.foul)); kickLamp(0.12); flashLight(cue().x, 0.2, cue().z, 1.5, [1, .05, .02]); }
   } else if (!r.n && !r.flat) say(rnd(LINES.none)); else if (r.total >= 100) say(rnd(LINES.good));
   r.t = 0; r.added = false; r.end = 1.6 + Math.min(6, r.lines.length) * 0.22;
   S.tally = r; S.state = 'tally';
@@ -341,18 +435,32 @@ function afterTally() {
   }
   if (turn.shots <= 0) { startFall(); return; }
   if (balls.slice(1).every(b => !b.on)) { say(LINES.rerack[0]); const c = cue(), x0 = c.x, z0 = c.z; rack(); balls[0].x = x0; balls[0].z = z0; if (balls.slice(1).some(b => Math.hypot(b.x - x0, b.z - z0) < 2.2 * R)) respawnCue(); }
-  if (run.boss && run.boss.cheat) cheat();
   if (turn.shots === 1 && !S.ringing) { S.ringing = true; SFX.ring(true); say(rnd(LINES.last)); }
   S.state = 'aim';
+  if (run.boss && run.boss.cheat) cheat();
 }
 function cheat() {
-  const cand = balls.filter(b => b.on && b.n !== 0); if (!cand.length) return;
-  const b = rnd(cand);
-  for (let k = 0; k < 30; k++) {
+  const cand = balls.filter(b => b.on && b.n !== 0); if (!cand.length) return false;
+  const b = rnd(cand); let to = null;
+  for (let k = 0; k < 30 && !to; k++) {
     const x = (Math.random() - 0.5) * (W - 0.3), z = (Math.random() - 0.5) * (H - 0.3);
-    if (!balls.some(o => o !== b && o.on && Math.hypot(o.x - x, o.z - z) < 2.4 * R)) { b.x = x; b.z = z; break; }
+    if (!balls.some(o => o !== b && o.on && Math.hypot(o.x - x, o.z - z) < 2.4 * R) && Math.hypot(x - b.x, z - b.z) > 0.3) to = [x, z];
   }
-  blackout = 0.22; SFX.flicker(); SFX.creak();
+  if (!to) return false;
+  S.cheat = { b, from: [b.x, b.z], to, t: 0 }; S.state = 'cheat'; SFX.creak(); return true;
+}
+function updCheat(dt) {
+  const c = S.cheat; c.t += dt; const t = c.t, start = [0.25, 0.3, -1.3];
+  const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), ez = k => k * k * (3 - 2 * k);
+  const above = [c.from[0], 0.07, c.from[1]], dst = [c.to[0], 0.07, c.to[1]];
+  let p;
+  if (t < 0.7) p = lerp(start, above, ez(t / 0.7));
+  else if (t < 1.5) { const k = ez((t - 0.7) / 0.8); p = lerp(above, dst, k); p[1] += Math.sin(k * Math.PI) * 0.08; c.b.x = p[0]; c.b.z = p[2]; }
+  else if (t < 2.2) { c.b.x = c.to[0]; c.b.z = c.to[1]; p = lerp(dst, start, ez((t - 1.5) / 0.7)); }
+  else { cheatHand.hide = true; S.cheat = null; S.state = 'aim'; return; }
+  if (t > 0.7 && t < 0.75) SFX.click(1);
+  const dir = [p[0] - start[0], 0, p[2] - start[2]];
+  cheatHand.M = M4.model(p[0], p[1] + 0.02, p[2] - 0.05, M3.basis(dir[0] || 0.001, -0.3, dir[2] || 0.001)); cheatHand.hide = false;
 }
 function afterReward() {
   if (run.turn < 2) { run.turn++; openShop(false); }
@@ -367,7 +475,7 @@ function startFall() {
   S.state = 'fall'; S.t = 0; SFX.ring(false); S.ringing = false; SFX.sting(); SFX.creak(); shake(0.05); blackout = 0.6;
   if (run.night > S.best) { S.best = run.night; try { localStorage.setItem('foul_best', S.best); } catch (e) { } }
 }
-function toTitle() { S.state = 'title'; camGoal = 'title'; blackout = 0; run = null; turn = null; S.lines = []; S.line = null; rack(); updatePockets(); }
+function toTitle() { S.state = 'title'; camGoal = 'title'; blackout = 0; run = null; turn = null; S.lines = []; S.line = null; buildTotems(); rack(); updatePockets(); }
 
 // ---------- negozio ----------
 function rollOffers() {
@@ -392,17 +500,21 @@ function buy(i) {
   if (run.teeth < o.def.price) { toast(tr(STR.poor)); SFX.thud(1); return; }
   if (o.type === 'gesso') { if (run.gessi.length >= 4) { toast(tr(STR.full)); SFX.thud(1); return; } run.gessi.push({ def: o.def, n: 0 }); }
   else if (o.type === 'bilia') { const all = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15], free = all.filter(n => !run.set[n]); run.set[rnd(free.length ? free : all)] = o.def; }
-  else { run.stecca = o.def; stick.col.set(run.stecca.wood); }
-  run.teeth -= o.def.price; o.sold = true; SFX.chips();
+  else { run.stecca = o.def; equipStick(); }
+  run.teeth -= o.def.price; o.sold = true; SFX.chips(); buildTotems();
+  if (o.type === 'gesso') run.gessi[run.gessi.length - 1].anim = 1;
+  if (o.rect) { hudFly(o.rect, o.type); }
 }
-function sellGesso(i) { const g = run.gessi[i]; if (!g) return; run.teeth += Math.floor(g.def.price / 2); run.gessi.splice(i, 1); S.shop.sel = -1; SFX.tick(5); }
+function sellGesso(i) { const g = run.gessi[i]; if (!g) return; run.teeth += Math.floor(g.def.price / 2); run.gessi.splice(i, 1); S.shop.sel = -1; SFX.tick(5); burst(SLOTS[i], 0.07, H / 2 + 0.062, 16, { tint: [.3, .3, .3], speed: 0.3, up: 2, life: 1, size: 0.01, grow: 0.03 }); buildTotems(); }
 function reroll() { if (run.teeth < S.shop.reroll) { toast(tr(STR.poor)); return; } run.teeth -= S.shop.reroll; S.shop.reroll++; S.shop.offers = rollOffers(); SFX.flicker(); }
 function leaveShop() { if (S.shop.nightNext) startNight(); else setupTurn(); }
 
 // ---------- update ----------
 let last = performance.now(), T = 0;
 const fmtClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+let hitStop = 0;
 function update(dt) {
+  if (hitStop > 0) { hitStop -= dt; dt *= 0.25; }
   T += dt; S.t += dt; S.msgT -= dt;
   const goal = CAMS[camGoal]; const k = 1 - Math.exp(-dt * (S.state === 'fall' ? 1 : 2.2));
   if (S.state === 'title') { const a = T * 0.07; goal.e = [Math.sin(a) * 1.9, 0.95 + Math.sin(T * 0.13) * 0.1, Math.cos(a) * 1.9 + 0.1]; }
@@ -416,7 +528,7 @@ function update(dt) {
   VIEW = M4.look(camE, tgt, [0, 1, 0]);
   VP = M4.mul(M4.persp(cam.fov * Math.PI / 180, innerWidth / innerHeight, 0.03, 30), VIEW); IVP = M4.inv(VP);
 
-  const inTurn = turn && ['aim', 'roll', 'tally', 'banner'].includes(S.state);
+  const inTurn = turn && ['aim', 'roll', 'tally', 'banner', 'cheat'].includes(S.state);
   const goalTen = S.state === 'fall' ? 1 : inTurn ? Math.min(1, (turn.shots <= 2 ? 0.4 : 0) + (turn.shots <= 1 ? 0.35 : 0) + (run.boss ? 0.2 : 0)) : 0.05;
   ten += (goalTen - ten) * Math.min(1, dt * 1.5);
 
@@ -446,6 +558,18 @@ function update(dt) {
   if (run && turn && turn.clockTarget > run.clock && S.state !== 'dawn') run.clock += Math.min(turn.clockTarget - run.clock, dt * 40);
 
   if (S.state === 'roll' || sinking.length) physics(Math.min(dt, 1 / 30));
+  if (S.state === 'cheat') updCheat(dt);
+  updLamp(dt); updParts(dt); updTotems(dt); updHudFx(dt);
+  for (let i = 0; i < 6; i++) pocketAnim[i] = Math.max(0, pocketAnim[i] - dt * 2.2);
+  updatePockets();
+  fx.i *= Math.exp(-dt * 5);
+  for (const b of balls) {
+    if (!b.on) continue; const sp = Math.hypot(b.vx, b.vz);
+    if (sp > 1.4 && Math.random() < dt * 40) { const c = b.n ? BALL_COL[b.n > 8 ? b.n - 8 : b.n] : [1, 1, 1]; spawn({ x: b.x, y: R, z: b.z, life: 0.25, size: R * 0.8, add: true, tint: c.map(v => Math.pow(v, 0.5) * 0.25), a: Math.min(1, sp / 4) }); }
+    if (b.sp && b.sp.id === 'oro' && Math.random() < dt * (sp > 0.1 ? 25 : 4)) spawn({ x: b.x + (Math.random() - .5) * R * 2, y: R + Math.random() * R, z: b.z + (Math.random() - .5) * R * 2, vy: 0.05, life: 0.6, size: 0.004, add: true, tint: [1, .8, .3], floor: false });
+    if (b.sp && b.sp.id === 'bomba' && Math.random() < dt * 3) spawn({ x: b.x, y: R * 2, z: b.z, vy: 0.15, vx: (Math.random() - .5) * 0.1, life: 0.5, size: 0.003, add: true, shape: 2, tint: [1, .4, .1], grav: 0.2, floor: false });
+    if (b.sp && b.sp.id === 'occhio' && sp < 0.02) { const d = [camE[0] - b.x, camE[1] - R, camE[2] - b.z], tg = M3.basis(...d); b.rot = M3.ortho(b.rot.map((v, i) => v + (tg[i] - v) * Math.min(1, dt * 3))); }
+  }
   for (let i = sinking.length - 1; i >= 0; i--) { const b = sinking[i]; b.st += dt * 3; if (b.st >= 1) sinking.splice(i, 1); }
   if (S.state === 'roll' && !moving()) endShot();
 
@@ -456,7 +580,9 @@ function update(dt) {
 
   if (S.state === 'tally') {
     const t = S.tally; t.t += dt;
-    if (t.t > t.end - 0.4 && !t.added) { t.added = true; turn.score += t.total; run.teeth += t.teeth; if (t.total) { SFX.mult(); shake(0.006 + Math.min(0.02, t.total / 8000)); } }
+    t.fired = t.fired || {}; const L = t.lines.slice(-5); L.forEach((l, i) => { if (t.t > 0.15 + i * 0.22 && !t.fired[i]) { t.fired[i] = 1; if (l[3] !== undefined) fireTotem(l[3]); } });
+    if (t.mult >= 4) hudFlame(t.mult);
+    if (t.t > t.end - 0.4 && !t.added) { t.added = true; turn.score += t.total; run.teeth += t.teeth; if (t.total) { SFX.mult(); shake(0.006 + Math.min(0.025, t.total / 6000)); hudScoreFly(t.total); if (t.total >= turn.target * 0.4) { hitStop = 0.25; kickLamp(0.08); } } if (t.teeth) hudTeethFly(t.teeth); }
     if (t.t > t.end + 0.9 && turn.shown >= turn.score - 0.5) afterTally();
   }
   if (S.state === 'fall' && S.t > 7) toTitle();
@@ -466,10 +592,10 @@ function update(dt) {
     const c = cue(), gap = R + 0.015 + S.power * 0.3 + (S.power ? 0 : Math.sin(T * 2.5) * 0.004), pitch = 0.09, d = wobbleDir(S.aimDir);
     const ax = d[0] * Math.cos(pitch), ay = -Math.sin(pitch), az = d[1] * Math.cos(pitch);
     const tip = [c.x - d[0] * gap, R + 0.006, c.z - d[1] * gap], rot = M3.basis(ax, ay, az);
-    stick.M = M4.model(tip[0] - ax * 0.672, tip[1] - ay * 0.672, tip[2] - az * 0.672, rot);
+    stick.M = M4.model(tip[0] - ax * 0.672, tip[1] - ay * 0.672, tip[2] - az * 0.672, rot); stickX.M = stick.M;
     stickTip.M = M4.model(tip[0] - ax * 0.012, tip[1] - ay * 0.012, tip[2] - az * 0.012, rot);
-    stick.hide = stickTip.hide = false;
-  } else stick.hide = stickTip.hide = true;
+    stick.hide = stickTip.hide = false; stickX.hide = !!stickX.noMesh;
+  } else stick.hide = stickTip.hide = stickX.hide = true;
 
   for (const p of popups) p.t += dt;
   while (popups.length && popups[0].t > 1.6) popups.shift();
@@ -486,13 +612,16 @@ function render() {
   }
   const smk = smokes.map(s => ({ a: Math.min(1, s.t * 2) * Math.max(0, 1 - s.t / 5) * 0.06 * (0.4 + li * 0.6), tint: [.55, .5, .47], M: bill(s.x, s.y, s.z, 0.015 + s.t * 0.03) }));
   const glows = [
-    { a: li, tint: [1, .75, .45], M: bill(LP[0], 1.47, LP[2], 0.32) },
+    { a: li, tint: [1, .75, .45], M: bill(LPc[0], LPc[1] - 0.01, LPc[2], 0.32) },
     { a: emberI * 0.5, tint: [1, .35, .06], M: bill(...PAD.ember, 0.035) },
     ...PAD.eyes.map(e => ({ a: eyeI * 0.25, tint: [1, .05, .02], M: bill(e[0], e[1], e[2] + 0.005, 0.035) }))
   ];
+  if (run) run.gessi.forEach((g, i) => { if (g.anim > 0.02) glows.push({ a: g.anim * 1.2, tint: hexLin(g.def.col).map(v => Math.min(1, v + 0.3)), M: bill(SLOTS[i], 0.09, H / 2 + 0.062, 0.16 * g.anim) }); });
+  if (run) run.gessi.forEach((g, i) => { if (g.def.totem === 'candle' && g.objs) { const k = turn ? Math.max(0.15, turn.shots / turn.maxShots) : 1; glows.push({ a: k * (0.8 + 0.2 * Math.sin(T * 20)) + g.anim, tint: [1, .55, .15], M: bill(SLOTS[i], 0.05 + 0.068 * (1.9 + 0.5 * Math.sin(g.anim * Math.PI)), H / 2 + 0.062, 0.08) }); } });
   if (phoneI > 0.02) glows.push({ a: phoneI, tint: [1, .05, .02], M: bill(-1.3, 0.52, -2.5, 0.25) });
   Engine.render({
-    vp: VP, lvp: LVP, cam: camE, lp: LP, li, time: T, pockets: pocketU,
+    vp: VP, lvp: LVPc || LVP, cam: camE, lp: LPc, li, time: T, pockets: pocketU, fx: new Float32Array([...fx.p, fx.i]), fxc: new Float32Array(fx.c), wet: turn && run && run.boss && run.boss.friction && ['aim', 'roll', 'tally', 'banner', 'cheat'].includes(S.state) ? 1 : 0,
+    parts: parts.map(p => ({ a: p.a * Math.min(1, (p.life - p.t) * 3) * Math.min(1, p.t * 20 + 0.2), tint: p.tint, add: p.add, shape: p.shape, M: bill(p.x, p.y, p.z, p.size) })),
     ember: new Float32Array([...PAD.ember, emberI * 0.5]), phone: new Float32Array([-1.3, 0.52, -2.45, phoneI * 1.4]),
     objs, cones, smokes: smk, glows, ten, flash, expo: S.state === 'dawn' ? 1.3 : 1.7
   });
@@ -527,12 +656,13 @@ function drawHud() {
   const st = S.state;
   if (st === 'title') { drawTitle(w, h, u); return; }
   if (st === 'aim') drawAim(u);
-  if (['aim', 'roll', 'tally', 'banner'].includes(st)) drawTopBar(w, h, u);
+  if (['aim', 'roll', 'tally', 'banner', 'cheat'].includes(st)) drawTopBar(w, h, u);
   for (const p of popups) {
     const [sx, sy, wv] = project(p.x, p.y + p.t * 0.12, p.z); if (wv <= 0) continue;
     cx.globalAlpha = Math.min(1, (1.6 - p.t) * 2); txt(p.txt, sx, sy, 14 * u * (1 + Math.max(0, 0.6 - p.t * 2)), p.col, 'center'); cx.globalAlpha = 1;
   }
   if (st === 'tally' && S.tally) drawTally(w, h, u);
+  drawHudFx(u);
   if (st === 'aim') drawControls(w, h, u, sc);
   if (st === 'banner') drawBanner(w, h, u);
   if (st === 'night') drawNightIntro(w, h, u);
@@ -704,6 +834,7 @@ function drawReward(w, h, u) {
   if (S.t > 1.2 && T % 1.4 < 1) txt(tr(STR.cont), w / 2, py + ph + 20 * u, 12 * u, '#cdb898', 'center', null, 'normal');
 }
 function drawCard(o, x, y, cw, ch, u, onBuy) {
+  o.rect = [x, y, cw, ch];
   const d = o.def, kind = o.type === 'gesso' ? STR.kGesso : o.type === 'bilia' ? STR.kBilia : STR.kStecca;
   const lift = o.sold ? 0 : Math.sin(T * 2 + x) * 2 * u;
   cx.save(); cx.translate(0, lift); if (o.sold) cx.globalAlpha = 0.35;
@@ -783,6 +914,22 @@ function drawTitle(w, h, u) {
   ['it', 'en'].forEach((l, i) => button(l.toUpperCase(), 14 * u + i * 58 * u, h - 40 * u, 50 * u, 28 * u, u, () => setLang(l), LANG.cur === l ? '#8a2018' : '#2a1a12'));
 }
 
+// ---------- effetti HUD ----------
+const hfx = [];
+function hudScoreFly(total) { const w = hud.width, h = hud.height, u = h / 400; for (let i = 0; i < Math.min(18, 4 + total / 40); i++) hfx.push({ mode: 'fly', x: w / 2 + (Math.random() - .5) * 80 * u, y: h * 0.5 + 54 * u, tx: 150 * u, ty: 67 * u, t: -i * 0.03, life: 0.7, col: '#8ec5ff', size: 5 * u }); }
+function hudTeethFly(n) { const w = hud.width, h = hud.height, u = h / 400; for (let i = 0; i < Math.min(10, n * 2); i++) hfx.push({ mode: 'fly', txt: '🦷', x: w / 2, y: h * 0.5 + 82 * u, tx: w - 100 * u, ty: 60 * u, t: -i * 0.06, life: 0.8, col: '#e9c46a', size: 11 * u }); }
+function hudFlame(m) { const w = hud.width, h = hud.height, u = h / 400; const k = Math.min(3, (m - 3) / 3); if (Math.random() > 0.5 + k * 0.2) return; hfx.push({ mode: 'free', glow: true, x: w / 2 + 96 * u * 0.62 + (Math.random() - .5) * 80 * u, y: h * 0.5 - 22 * u, vx: (Math.random() - .5) * 15 * u, vy: -(50 + Math.random() * 70) * u, t: 0, life: 0.45 + Math.random() * 0.3, col: Math.random() < 0.5 ? '#ff6a10' : '#ffc040', size: (2 + Math.random() * 3 * k) * u }); }
+function hudFly(rect, type) { const h = hud.height, u = h / 400; hfx.push({ mode: 'card', x: rect[0], y: rect[1], w: rect[2], h: rect[3], tx: hud.width - 150 * u, ty: 100 * u, t: 0, life: 0.55 }); for (let i = 0; i < 20; i++) hfx.push({ mode: 'free', x: rect[0] + rect[2] / 2, y: rect[1] + rect[3] / 2, vx: (Math.random() - .5) * 400 * u, vy: (Math.random() - .5) * 400 * u, t: 0, life: 0.6, col: '#ffd35a', size: 3 * u }); }
+function updHudFx(dt) { for (const p of hfx) { p.t += dt; if (p.mode === 'free') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= Math.exp(-dt * 1.5); } } for (let i = hfx.length - 1; i >= 0; i--) if (hfx[i].t > hfx[i].life) hfx.splice(i, 1); }
+function drawHudFx(u) {
+  for (const p of hfx) {
+    if (p.t < 0) continue; const k = p.t / p.life, e = 1 - Math.pow(1 - k, 3);
+    if (p.mode === 'fly') { const x = p.x + (p.tx - p.x) * e, y = p.y + (p.ty - p.y) * e - Math.sin(k * Math.PI) * 40 * u; if (p.txt) txt(p.txt, x, y, p.size, p.col, 'center', null); else { cx.beginPath(); cx.arc(x, y, p.size * (1 - k * 0.5), 0, 7); cx.fillStyle = p.col; cx.fill(); } }
+    else if (p.mode === 'free') { cx.globalAlpha = 1 - k; if (p.glow) cx.globalCompositeOperation = 'lighter'; cx.beginPath(); cx.arc(p.x, p.y, p.size * (1 - k * 0.6), 0, 7); cx.fillStyle = p.col; cx.fill(); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; }
+    else if (p.mode === 'card') { const x = p.x + (p.tx - p.x) * e, y = p.y + (p.ty - p.y) * e, s = 1 - e * 0.85; cx.globalAlpha = 1 - k * 0.7; rrect(x, y, p.w * s, p.h * s, 8 * u * s); cx.fillStyle = '#5a2a14'; cx.fill(); cx.strokeStyle = '#ffd35a'; cx.lineWidth = 2 * u; cx.stroke(); cx.globalAlpha = 1; }
+  }
+}
+
 // ---------- loop + qualità adattiva ----------
 const QF = +new URLSearchParams(location.search).get('q') || 0;
 let qScale = QF || 0.85, fpsAcc = 0, fpsN = 0, fps = 60, lowT = 0;
@@ -797,4 +944,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-window.__foul = { S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };
+window.__foul = { cam(n) { camGoal = n; }, parts, kickLamp, cheat, fireTotem, buildTotems, equipStick, S, get run() { return run; }, get turn() { return turn; }, balls: () => balls, shoot, startRun, setupTurn, openShop, buy, afterTally, afterReward, afterDawn, get fps() { return fps; }, setAim(x, z, p) { S.aimDir = [x, z]; S.power = p; } };
